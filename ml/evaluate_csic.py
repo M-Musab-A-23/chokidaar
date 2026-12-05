@@ -51,6 +51,8 @@ def main() -> None:
     print(header)
     print(row("signature rules only", y_test, rules))
     print(row("classifier, generated data only", y_test, label(scores["generated"])))
+    print(row("rules + classifier (generated data only, shipped)", y_test,
+              either(rules, label(scores["generated"]))))
     print(row("classifier, CSIC training split", y_test, label(scores["csic"])))
     print(row("classifier, generated data + CSIC training split", y_test, label(scores["both"])))
     print(row("rules + classifier (generated + CSIC)", y_test,
