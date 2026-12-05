@@ -39,7 +39,7 @@ def test_tables_are_created_with_their_columns(store):
         "decision", "rule_id", "ml_score", "reason",
     ]
     assert _columns(store, "rule_proposals") == [
-        "id", "pattern", "attack_type", "rationale", "status",
+        "id", "pattern", "attack_type", "rationale", "status", "created_at",
     ]
     assert os.path.exists(store.path)
 
@@ -162,10 +162,10 @@ def test_recent_refuses_an_unknown_decision(store):
 
 
 def test_counts_by_decision(store):
-    assert store.counts() == {"allow": 0, "block": 0, "flagged": 0}
+    assert store.counts() == {"allow": 0, "block": 0, "flagged": 0, "rate_limited": 0}
     for decision in ("allow", "allow", "block", "flagged", "allow"):
         _add(store, decision=decision)
-    assert store.counts() == {"allow": 3, "block": 1, "flagged": 1}
+    assert store.counts() == {"allow": 3, "block": 1, "flagged": 1, "rate_limited": 0}
 
 
 def test_top_blocked_ips_counts_only_blocks(store):
@@ -194,9 +194,10 @@ def test_blocked_and_flagged_skips_allowed_and_is_newest_first(store):
 
 def test_add_proposal_stores_a_pending_row(store):
     new_id = store.add_proposal(pattern=r"\bsleep\s*\(", attack_type="sqli", rationale="timing")
-    assert store.proposals() == [{"id": new_id, "pattern": r"\bsleep\s*\(",
-                                  "attack_type": "sqli", "rationale": "timing",
-                                  "status": "pending"}]
+    (row,) = store.proposals()
+    assert row.pop("created_at").endswith("+00:00")
+    assert row == {"id": new_id, "pattern": r"\bsleep\s*\(", "attack_type": "sqli",
+                   "rationale": "timing", "status": "pending"}
 
 
 def test_add_proposal_skips_duplicates(store):
