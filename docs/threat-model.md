@@ -37,6 +37,7 @@ Anyone who can send HTTP requests to the proxy: an anonymous visitor, an automat
 | Encoding tricks the decoder does not cover | Medium | High | Up to three rounds of URL decoding and HTML entity decoding | Other encodings, such as base64 inside a field, are not decoded |
 | Block reason used to attack the client (reflected content) | Low | Medium | Refusals are `text/plain` with `nosniff` | Low |
 | Log injection or stored XSS through the dashboard | Medium | High | Log values are always inserted as text; strict Content-Security-Policy; no inline script | Low |
+| Forged `X-Forwarded-For` to hide the source or dodge the rate limit | Medium | Medium | The header is ignored unless the connection comes from a listed `TRUSTED_PROXIES` address; uvicorn's own handling of it is off | A proxy listed too widely lets anyone behind that range forge it |
 | Admin dashboard exposed or guessed | Medium | High | Required `ADMIN_TOKEN`, no start without it, bound to localhost in Compose | Plain HTTP; use TLS before exposing it |
 | Poisoned rule suggestion (a model proposes a harmful rule) | Low | Medium | Every proposal is validated (compiles, known type, never matches the benign samples) and needs human approval | Admin error |
 | Classifier or proxy failure | Low | High | Block mode fails closed with `503`; monitor mode fails open | Choice of fail closed or open is per mode |

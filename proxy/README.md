@@ -6,7 +6,7 @@ Reverse proxy and rule engine. Every incoming request passes through here, is ch
 
 ```
 UPSTREAM_URL=http://127.0.0.1:8000 MODE=block \
-  uvicorn proxy.app:create_app --factory --port 8080 --no-server-header --no-date-header
+  uvicorn proxy.app:create_app --factory --port 8080 --no-server-header --no-date-header --no-proxy-headers
 ```
 
 | Variable | Meaning |
@@ -17,9 +17,10 @@ UPSTREAM_URL=http://127.0.0.1:8000 MODE=block \
 | `CHOKIDAAR_THRESHOLD` | Classifier score at or above which a request is malicious, default `0.5`. Raise it for fewer false alarms and more missed attacks (see `docs/evaluation.md`). |
 | `LOG_DB` | SQLite request log, default `logs/chokidaar.db`. The directory is created if needed. |
 | `RATE_LIMIT_PER_MINUTE` | Most requests one client address may make in any minute, default `0` (off). Over it, block mode answers `429` with `Retry-After` and does not inspect the request; monitor mode forwards it and records it as `flagged`. Kept in memory. |
+| `TRUSTED_PROXIES` | Comma-separated addresses or CIDR ranges of servers in front of Chokidaar, default none. Only for a connection from one of them is `X-Forwarded-For` used for the logged address and the rate limit: the right-most entry that is not itself listed. List only the proxies' own addresses; anyone connecting from a listed address can claim to be any client. |
 | `RULE_RELOAD_SECONDS` | How often approved rules are reloaded, default `5`; `0` loads them only at start. |
 
-`--no-server-header --no-date-header` stop uvicorn adding its own `server` and `date` headers next to the ones from the app, so responses reach the client exactly as the app sent them.
+`--no-server-header --no-date-header` stop uvicorn adding its own `server` and `date` headers next to the ones from the app, so responses reach the client exactly as the app sent them. `--no-proxy-headers` matters for security: without it uvicorn believes `X-Forwarded-For` from any client on the same machine, which can then choose its logged address and dodge the rate limit. `python -m proxy.cli` and the Docker image already set it.
 
 ## What happens to a request
 
