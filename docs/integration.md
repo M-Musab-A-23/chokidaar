@@ -209,7 +209,7 @@ Ordered by value. Each item names the files involved and what "done" means.
 
 7. **TLS in Compose.** Add an optional Caddy or nginx service in front of the proxy and dashboard, with a self-signed certificate for local use, and document it in `README.md`.
 
-8. **Demo script.** `docs/demo.md`: start the stack, send a normal request, an SQL injection, an XSS and a path traversal, open the dashboard, run `python -m proxy.suggest`, approve a suggestion, show the new rule blocking.
+8. **Demo script.** Done: `docs/demo.md`. Its suggestion step adds a proposal by hand; running it with a real language model has not been tried.
 
 Coordinate with the detection track before:
 - changing the `predict()` input or output, `top_features` shapes, or `CHOKIDAAR_THRESHOLD`;
