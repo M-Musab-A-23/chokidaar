@@ -217,6 +217,11 @@ def custom_rules(store) -> list:
     except Exception:
         logger.exception("could not read approved rule proposals; using built-in rules only")
         return []
+    return rules_from(approved)
+
+
+def rules_from(approved: list) -> list:
+    """The proposals as rules, leaving out (with a warning) any that cannot be one."""
     rules = []
     for proposal in approved:
         rule_id = f"custom-{proposal['id']}"

@@ -16,6 +16,8 @@ UPSTREAM_URL=http://127.0.0.1:8000 MODE=block \
 | `CHOKIDAAR_MODEL` | Optional model path (see `ml/README.md`). |
 | `CHOKIDAAR_THRESHOLD` | Classifier score at or above which a request is malicious, default `0.5`. Raise it for fewer false alarms and more missed attacks (see `docs/evaluation.md`). |
 | `LOG_DB` | SQLite request log, default `logs/chokidaar.db`. The directory is created if needed. |
+| `RATE_LIMIT_PER_MINUTE` | Most requests one client address may make in any minute, default `0` (off). Over it, block mode answers `429` with `Retry-After` and does not inspect the request; monitor mode forwards it and records it as `flagged`. Kept in memory. |
+| `RULE_RELOAD_SECONDS` | How often approved rules are reloaded, default `5`; `0` loads them only at start. |
 
 `--no-server-header --no-date-header` stop uvicorn adding its own `server` and `date` headers next to the ones from the app, so responses reach the client exactly as the app sent them.
 
@@ -44,11 +46,11 @@ Each rule in `proxy.rules.RULES` has an `id`, an `attack_type`, a case-insensiti
 | `ip` | The client address of the connection. `X-Forwarded-For` is not trusted. |
 | `method`, `path`, `query` | As received; path and query stay URL-encoded. |
 | `body_hash` | SHA-256 of the full body. The body itself is never stored. |
-| `decision` | `allow`, `block` or `flagged` (malicious but let through in monitor mode). A request the classifier could not check is stored as what happened to it: `block` in block mode, `allow` in monitor mode, with no `ml_score`. |
+| `decision` | `allow`, `block`, `flagged` (malicious or over the rate limit, but let through in monitor mode) or `rate_limited` (refused with `429`). A request the classifier could not check is stored as what happened to it: `block` in block mode, `allow` in monitor mode, with no `ml_score`. |
 | `rule_id` | The rule that matched; empty when the classifier decided. |
 | `ml_score`, `reason` | Classifier score and the plain-language reason. |
 
-The same database holds `rule_proposals` (`pattern`, `attack_type`, `rationale`, `status` = `pending`, `approved` or `rejected`) for the admin to review.
+The same database holds `rule_proposals` (`pattern`, `attack_type`, `rationale`, `status` = `pending`, `approved` or `rejected`, `created_at`) for the admin to review. A database from an earlier version is upgraded in place the first time it is opened.
 
 The row is written after the decision and before the request is forwarded. If writing fails (disk full, bad path, locked database) the error is logged on `chokidaar.proxy` and the request carries on as if nothing happened.
 
@@ -87,4 +89,4 @@ python -c "from proxy.logstore import LogStore; LogStore().approve(3)"
 python -c "from proxy.logstore import LogStore; LogStore().reject(4)"
 ```
 
-When the proxy starts, it loads every approved proposal as a rule with id `custom-<id>`. Built-in rules are checked first. A block by a custom rule tells the visitor the request contains "a pattern the site administrator added as an attack signature"; the model's rationale is never shown to visitors. Approving or rejecting takes effect the next time the proxy starts. An approved proposal that no longer compiles is skipped with a warning on `chokidaar.proxy`, and if the log cannot be read the proxy starts with the built-in rules only.
+The proxy loads every approved proposal as a rule with id `custom-<id>`. Built-in rules are checked first. A block by a custom rule tells the visitor the request contains "a pattern the site administrator added as an attack signature"; the model's rationale is never shown to visitors. Approving or rejecting takes effect in a running proxy within `RULE_RELOAD_SECONDS`. An approved proposal that no longer compiles is skipped with a warning on `chokidaar.proxy`, and if the log cannot be read the proxy keeps the rules it already has (only the built-in ones at start).

@@ -11,6 +11,7 @@ services:
     environment:
       UPSTREAM_URL: http://app:3000
       MODE: ${MODE:-block}
+      RATE_LIMIT_PER_MINUTE: ${RATE_LIMIT_PER_MINUTE:-0}
       LOG_DB: /data/chokidaar.db
     volumes:
       - chokidaar-data:/data
