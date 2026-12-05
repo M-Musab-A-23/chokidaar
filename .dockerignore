@@ -3,6 +3,7 @@
 data
 logs
 tests
+!tests/attacks/payloads.json
 __pycache__
 **/__pycache__
 *.db

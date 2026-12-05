@@ -17,6 +17,9 @@ RUN python -m ml.train --out "$CHOKIDAAR_MODEL"
 
 COPY dashboard/ dashboard/
 
+# python -m proxy.suggest checks every proposed rule against these benign samples.
+COPY tests/attacks/payloads.json tests/attacks/payloads.json
+
 RUN useradd --system --no-create-home --uid 10001 chokidaar \
     && mkdir -p /data \
     && chown chokidaar:chokidaar /data
