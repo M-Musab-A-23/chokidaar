@@ -2,29 +2,126 @@
 loader for the CSIC 2010 HTTP dataset when it is downloaded locally."""
 import json
 import random
-from urllib.parse import quote
+from urllib.parse import quote, quote_plus
 
-BENIGN_PATHS = [
-    "/", "/products", "/products/12", "/search", "/login", "/register", "/cart", "/checkout",
-    "/api/items", "/api/users/7", "/about", "/contact", "/blog/hello-world", "/static/app.js",
-    "/images/logo.png", "/account/orders", "/help/faq",
+# Normal traffic is built from parts, so the classifier sees many shapes of ordinary
+# request: parameters and words that also appear in attacks (id, cat, cmd, select, from,
+# and, or, script), operators, punctuation, prices, JSON, cookies and browser headers.
+WORDS = (
+    "red shoes laptop bag size small medium large blue green black white price sale new "
+    "order cart book books music video menu table chair select from union station drop "
+    "update delete insert create and or not where like having group by sort filter cat "
+    "cats dog dogs id ls echo ping pong script alert document cookie window javascript "
+    "python java etc passwd password config file files path home user admin login help "
+    "about contact report summary review rating great fast delivery thanks hello world "
+    "salt pepper tom jerry rock roll jazz coffee tea pizza garden kitchen travel guide"
+).split()
+PARAM_NAMES = [
+    "id", "ids", "page", "per_page", "sort", "order", "q", "search", "filter", "cat",
+    "category", "lang", "size", "color", "user", "name", "email", "ref", "utm_source",
+    "next", "redirect", "file", "version", "range", "tag", "limit", "offset", "from", "to",
+    "cmd", "action", "mode", "type", "view", "host", "theme", "currency",
 ]
-BENIGN_QUERIES = [
-    "", "page=2", "page=3&sort=price", "q=red+shoes", "q=laptop+bag&category=5", "id=42",
-    "lang=en", "q=O%27Brien", "name=Jane+Doe", "q=select+a+size", "q=union+jack+flag",
-    "q=how+to+drop+a+class", "ref=newsletter&utm_source=mail", "from=2026-01-01&to=2026-02-01",
-    "q=1+%2B+1", "email=jane%40example.com", "q=rock+%26+roll", "color=blue&size=m",
-]
-BENIGN_BODIES = [
-    "", "", "", "username=jane&password=Secret123", "email=jane%40example.com&name=Jane",
-    '{"item": 4, "qty": 2}', '{"title": "Great product", "rating": 5}',
-    "comment=Loved+it%21+Fast+delivery.", "address=12+Main+Street&city=Lahore",
-    "q=select+all+items&page=1",
+PATHS = [
+    "/", "/products", "/products/{n}", "/search", "/login", "/register", "/cart", "/checkout",
+    "/api/items", "/api/items/{n}", "/api/v1/users/{n}", "/about", "/contact",
+    "/blog/{y}/{slug}", "/docs/{slug}/install", "/static/css/main.css", "/static/js/app.js",
+    "/images/{slug}.png", "/files/{slug}.pdf", "/account/orders/{n}", "/help/faq",
+    "/rest/products/search", "/rest/basket/{n}", "/category/{slug}",
 ]
 USER_AGENTS = [
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/126.0", "Mozilla/5.0 (Macintosh) Safari/605.1",
-    "Mozilla/5.0 (X11; Linux x86_64) Firefox/127.0", "curl/8.5.0",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
+    "Chrome/126.0 Safari/537.36",
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5) AppleWebKit/605.1.15 (KHTML, like Gecko) "
+    "Version/17.5 Safari/605.1.15",
+    "Mozilla/5.0 (X11; Linux x86_64; rv:127.0) Gecko/20100101 Firefox/127.0",
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 "
+    "(KHTML, like Gecko) Mobile/15E148",
+    "curl/8.5.0", "python-requests/2.32.3",
 ]
+ACCEPTS = [
+    "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8", "application/json",
+    "*/*", "image/avif,image/webp,*/*",
+]
+LANGUAGES = ["en-US,en;q=0.9", "en-GB,en;q=0.8", "ur-PK,ur;q=0.9,en;q=0.8", "de-DE,de;q=0.9"]
+
+
+def _phrase(rng: random.Random, low: int = 1, high: int = 5) -> str:
+    words = [rng.choice(WORDS) for _ in range(rng.randint(low, high))]
+    style = rng.random()
+    if style < 0.10:
+        words.insert(rng.randrange(len(words) + 1), rng.choice(["<", ">", "<=", ">=", "=", "!="]))
+    elif style < 0.18:
+        words[-1] += rng.choice(["...", "!", "?", ":", ";", ",", " :)", " <3"])
+    elif style < 0.24:
+        words.insert(0, rng.choice(["O'Brien", "it's", "don't", "Ben & Jerry's", "rock & roll"]))
+    elif style < 0.30:
+        words.append(rng.choice(["$10", "$9.99", "($25.00)", "20% off", "(2 for 1)", "#1", "@home"]))
+    elif style < 0.34:
+        words.append(rng.choice(["a/b", "1...10", "v1..2", "x*y", "a|b", "c++", "~/notes"]))
+    return " ".join(words)
+
+
+def _value(rng: random.Random) -> str:
+    kind = rng.random()
+    if kind < 0.35:
+        return str(rng.randint(0, 5000))
+    if kind < 0.45:
+        return rng.choice(["asc", "desc", "true", "false", "en", "ur", "dark", "light", "save", "edit"])
+    if kind < 0.55:
+        return f"{rng.randint(2020, 2026)}-{rng.randint(1, 12):02d}-{rng.randint(1, 28):02d}"
+    if kind < 0.60:
+        return f"{rng.choice(WORDS)}.{rng.choice(['pdf', 'png', 'txt', 'csv', 'jpg'])}"
+    if kind < 0.65:
+        return f"{rng.choice(WORDS)}{rng.randint(1, 99)}@example.com"
+    if kind < 0.70:
+        return f"price{rng.choice(['>=', '<=', '>', '<'])}{rng.randint(1, 500)}"
+    return _phrase(rng)
+
+
+def _encode(text: str, rng: random.Random) -> str:
+    """Encode a value the way browsers and scripts do: form encoding, percent encoding or raw."""
+    choice = rng.random()
+    if choice < 0.5:
+        return quote_plus(text)
+    if choice < 0.7:
+        return quote(text, safe="")
+    return text
+
+
+def _params(rng: random.Random, low: int = 0, high: int = 4) -> list:
+    names = rng.sample(PARAM_NAMES, rng.randint(low, high))
+    return [f"{n}={_encode(_value(rng), rng)}" for n in names]
+
+
+def _json_body(rng: random.Random) -> str:
+    body = {}
+    for name in rng.sample(PARAM_NAMES + ["title", "note", "items", "html", "path"], rng.randint(1, 4)):
+        kind = rng.random()
+        if kind < 0.3:
+            body[name] = rng.randint(0, 999)
+        elif kind < 0.45:
+            body[name] = [rng.randint(1, 50) for _ in range(rng.randint(1, 4))]
+        elif kind < 0.55:
+            body[name] = rng.choice([True, False, None])
+        elif kind < 0.6:
+            body[name] = f"<p>{_phrase(rng)}</p>"
+        else:
+            body[name] = _value(rng)
+    return json.dumps(body)
+
+
+def _cookie(rng: random.Random) -> str:
+    parts = [f"session={rng.getrandbits(64):016x}"]
+    for name in rng.sample(["id", "lang", "theme", "cart", "cat", "consent", "tz"], rng.randint(0, 3)):
+        parts.append(f"{name}={rng.choice([str(rng.randint(1, 999)), 'en', 'dark', 'yes', 'books'])}")
+    return "; ".join(parts)
+
+
+def _path(rng: random.Random) -> str:
+    slug = "-".join(rng.choice(WORDS) for _ in range(rng.randint(1, 3)))
+    return rng.choice(PATHS).format(n=rng.randint(1, 9999), y=rng.randint(2019, 2026), slug=slug)
+
 
 SQLI = [
     "' OR '1'='1", "' OR 1=1 -- ", "admin' --", "1 UNION SELECT username,password FROM users",
@@ -75,13 +172,29 @@ def _mutate(payload: str, rng: random.Random) -> str:
 
 
 def _benign(rng: random.Random) -> dict:
-    method = rng.choice(["GET", "GET", "GET", "POST", "PUT"])
+    method = rng.choice(["GET", "GET", "GET", "POST", "POST", "PUT"])
+    headers = {"User-Agent": rng.choice(USER_AGENTS)}
+    if rng.random() < 0.7:
+        headers["Accept"] = rng.choice(ACCEPTS)
+        headers["Accept-Language"] = rng.choice(LANGUAGES)
+    if rng.random() < 0.5:
+        headers["Cookie"] = _cookie(rng)
+    if rng.random() < 0.3:
+        headers["Referer"] = f"https://shop.example{_path(rng)}"
+    body = ""
+    if method != "GET":
+        if rng.random() < 0.5:
+            headers["Content-Type"] = "application/json"
+            body = _json_body(rng)
+        else:
+            headers["Content-Type"] = "application/x-www-form-urlencoded"
+            body = "&".join(_params(rng, 1, 5))
     return {
         "method": method,
-        "path": rng.choice(BENIGN_PATHS),
-        "query": rng.choice(BENIGN_QUERIES),
-        "headers": {"User-Agent": rng.choice(USER_AGENTS)},
-        "body": rng.choice(BENIGN_BODIES) if method != "GET" else "",
+        "path": _path(rng),
+        "query": "&".join(_params(rng)),
+        "headers": headers,
+        "body": body,
     }
 
 
