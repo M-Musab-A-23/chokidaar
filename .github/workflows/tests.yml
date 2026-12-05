@@ -10,3 +10,11 @@ jobs:
           python-version: "3.12"
       - run: pip install -r requirements.txt
       - run: pytest -q
+  docker:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t chokidaar .
+      # Rule suggestions need the benign samples inside the image.
+      - run: docker run --rm chokidaar python -c "from proxy.suggest import benign_payloads; assert benign_payloads()"
