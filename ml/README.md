@@ -6,6 +6,7 @@ Feature extraction, training and prediction for the request classifier.
 python -m ml.train       # trains on the bundled samples, writes models/model.joblib
 python -m ml.evaluate    # precision, recall, F1 and latency on generated data
 python -m ml.evaluate_csic   # the same on the CSIC 2010 dataset (files in data/raw/)
+python -m ml.evaluate_samples   # rules + classifier on the sample payloads and ml/holdout.json
 python -m ml.train --csic    # also train on the CSIC 2010 training part
 ```
 
