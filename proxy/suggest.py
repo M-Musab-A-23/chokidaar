@@ -214,6 +214,39 @@ def validate(proposal, benign: list) -> str:
     return None
 
 
+PREVIEW_ROWS = 10000
+PREVIEW_SAMPLES = 3
+
+
+def preview(store, proposal: dict, benign: list = None, limit: int = PREVIEW_ROWS) -> dict:
+    """What one proposal's pattern matches: among the newest `limit` logged
+    requests (path and query only, since headers and bodies are not stored) and
+    among the built-in benign samples. Raises ValueError for a proposal that
+    cannot be used as a rule."""
+    attack_type = SHORT_TYPES.get(proposal["attack_type"])
+    if attack_type is None:
+        raise ValueError(f"unknown attack type {proposal['attack_type']!r}")
+    try:
+        rules = [Rule("preview", attack_type, proposal["pattern"], "a proposed pattern")]
+    except re.error as exc:
+        raise ValueError(f"pattern does not compile: {exc}") from None
+    benign = benign_payloads() if benign is None else benign
+    matches = not_blocked = 0
+    samples = []
+    rows = store.recent(limit)
+    for row in rows:
+        if not scan({k: row[k] for k in ("method", "path", "query")}, rules):
+            continue
+        matches += 1
+        not_blocked += row["decision"] != "block"
+        example = _clip(row["path"] + ("?" + row["query"] if row["query"] else ""))
+        if len(samples) < PREVIEW_SAMPLES and example not in samples:
+            samples.append(example)
+    return {"scanned": len(rows), "matches": matches, "not_blocked": not_blocked,
+            "clean_hits": sum(bool(scan(payload, rules)) for payload in benign),
+            "samples": samples}
+
+
 DEFAULT_LIMIT = 200
 
 
