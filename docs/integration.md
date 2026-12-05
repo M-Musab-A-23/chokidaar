@@ -189,14 +189,11 @@ Proxy: port 8080. Dashboard: 8081, bound to `127.0.0.1` in Compose.
 
 Ordered by value. Each item names the files involved and what "done" means.
 
-1. **Verify Docker end to end.** The Dockerfile and Compose file have never been built.
-   - Run `docker compose up --build` with `ADMIN_TOKEN` set; fix anything that fails.
-   - Done when: Juice Shop loads through `http://localhost:8080`, `curl "http://localhost:8080/rest/products/search?q='%20OR%201=1--"` returns `403`, and the dashboard on `http://localhost:8081` shows the block.
-   - Add a CI job that runs `docker build .` on pull requests.
+1. **Verify Docker end to end.** Done (Docker Engine in WSL): Juice Shop loads through the proxy, an SQL injection gets `403`, the dashboard shows the block, and a rule approved in the dashboard takes effect in the running proxy. CI builds the image on pull requests.
 
-2. **Live attack tests against Juice Shop.** `tests/attacks/payloads.json` is only checked against the rules in-process.
-   - Add `tests/attacks/test_live.py` that sends every payload through the running proxy, skipped unless `CHOKIDAAR_LIVE_URL` is set.
-   - Done when: every malicious payload gets `403`, every benign one gets the app's own status, and a short results table is printed.
+2. **Live attack tests against Juice Shop.** `tests/attacks/test_live.py` sends every payload through the running proxy, skipped unless `CHOKIDAAR_LIVE_URL` is set (see `tests/attacks/README.md`).
+   - Run against Juice Shop: all 54 attacks are blocked, and 40 of the 49 normal payloads get the app's own status.
+   - Not done yet: the classifier blocks the other 9 normal payloads (detection track).
 
 3. **Risk score per IP and per endpoint.** Done: `LogStore.risk`, `/api/risk/*`, the Risk page.
 
