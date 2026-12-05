@@ -7,20 +7,24 @@ from ml.text import request_to_text
 
 KEYWORDS = {
     "sql keyword": [
-        r"union\s+(all\s+)?select", r"select\s.+\sfrom", r"\bor\s+\d+\s*=\s*\d+",
+        r"union\s+(all\s+)?select",
+        r"\bselect\b[^&]{1,80}?\bfrom\s+[\w.]+\s*($|[);#]|--|\b(where|limit|order|group|union|join)\b)",
+        r"\bor\s+\d+\s*=\s*\d+",
         r"\band\s+\d+\s*=\s*\d+", r"'\s*or\s*'", r"drop\s+table", r"insert\s+into",
         r"sleep\s*\(", r"benchmark\s*\(", r"information_schema", r"--\s", r"/\*.*\*/",
-        r"\bhaving\s+\S+\s*(=|<|>|like)\s*\S+", r"\b(or|and)\s+\S+\s*(<|>|like)\s*\S+",
+        r"\bhaving\s+\S+\s*(=|<|>|like)\s*\S+",
+        r"\b(or|and)\s+(\d+|'[^']*'?)\s*(<|>|like)\s*('|\d)",
         r"waitfor\s+delay", r"xp_cmdshell", r"\bgroup\s+by\b.+\bhaving\b",
     ],
     "script tag or handler": [
-        r"<\s*script", r"javascript:", r"\bon\w+\s*=", r"<\s*img[^>]+src", r"<\s*iframe",
+        r"<\s*script", r"javascript:(?!\s)", r"\bon\w+\s*=", r"<\s*img[^>]+src", r"<\s*iframe",
         r"<\s*svg", r"document\.cookie", r"alert\s*\(",
     ],
-    "path traversal": [r"\.\./", r"\.\.\\", r"/etc/passwd", r"boot\.ini", r"win\.ini", r"\.\.%2f"],
+    "path traversal": [r"(^|[/\\=\s'\"])\.\.[/\\]", r"\.{4}[/\\]{1,2}", r"/etc/passwd", r"boot\.ini", r"win\.ini", r"\.\.%2f"],
     "shell command": [
-        r"[;|&`]\s*(cat|ls|id|whoami|wget|curl|nc|bash|sh|rm|ping)\b", r"\$\(.+\)",
-        r"/bin/(ba)?sh", r"\bcmd(\.exe)?\b",
+        r"[;|&`]\s*(cat|ls|id|whoami|wget|curl|nc|bash|sh|rm|ping)(?=$|[\s;|&`])",
+        r"\$\([a-z_][^)]*\)",
+        r"/bin/(ba)?sh", r"\bcmd\.exe\b|\bcmd\s+/c\b",
     ],
 }
 _COMPILED = {name: [re.compile(p) for p in pats] for name, pats in KEYWORDS.items()}
