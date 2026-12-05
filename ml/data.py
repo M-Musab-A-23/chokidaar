@@ -198,21 +198,37 @@ def _benign(rng: random.Random) -> dict:
     }
 
 
+def _with(params: list, extra: str, rng: random.Random) -> str:
+    """The payload parameter placed among ordinary ones, so the context is not a giveaway."""
+    params = params[:]
+    params.insert(rng.randrange(len(params) + 1), extra)
+    return "&".join(params)
+
+
 def _malicious(rng: random.Random) -> tuple:
     kind = rng.choice(list(ATTACKS))
     payload = _mutate(rng.choice(ATTACKS[kind]), rng)
     param = rng.choice(PARAMS)
     request = _benign(rng)
-    where = rng.choice(["query", "query", "body", "path", "header"])
+    where = rng.choice(["query", "query", "body", "json", "path", "referer", "cookie"])
     if where == "query":
-        request["query"] = f"{param}={payload}"
+        request["query"] = _with(_params(rng, 0, 3), f"{param}={payload}", rng)
     elif where == "body":
         request["method"] = "POST"
-        request["body"] = f"{param}={payload}"
+        request["headers"]["Content-Type"] = "application/x-www-form-urlencoded"
+        request["body"] = _with(_params(rng, 0, 3), f"{param}={payload}", rng)
+    elif where == "json":
+        request["method"] = "POST"
+        request["headers"]["Content-Type"] = "application/json"
+        body = json.loads(_json_body(rng))
+        body[param] = payload
+        request["body"] = json.dumps(body)
     elif where == "path":
         request["path"] = f"/{rng.choice(['files', 'download', 'view'])}/{payload}"
-    else:
+    elif where == "referer":
         request["headers"]["Referer"] = f"http://site.test/?{param}={payload}"
+    else:
+        request["headers"]["Cookie"] = f"{_cookie(rng)}; {param}={payload}"
     return request, kind
 
 
