@@ -10,6 +10,7 @@ KEYWORDS = {
         r"union\s+(all\s+)?select",
         r"\bselect\b[^&]{1,80}?\bfrom\s+[\w.]+\s*($|[);#]|--|\b(where|limit|order|group|union|join)\b)",
         r"\bor\s+\d+\s*=\s*\d+",
+        r"(?<![\w.])(\d+)\s*=\s*\1(?![\w.])",
         r"\band\s+\d+\s*=\s*\d+", r"'\s*or\s*'", r"drop\s+table", r"insert\s+into",
         r"sleep\s*\(", r"benchmark\s*\(", r"information_schema", r"--\s", r"/\*.*\*/",
         r"\bhaving\s+\S+\s*(=|<|>|like)\s*\S+",
