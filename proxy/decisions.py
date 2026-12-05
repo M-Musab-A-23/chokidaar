@@ -8,8 +8,9 @@ logger = logging.getLogger("chokidaar.decisions")
 # allowed: benign, forwarded.  blocked: malicious, refused with 403 (block mode).
 # flagged: malicious, forwarded anyway (monitor mode).
 # error:   the classifier failed; forwarded in monitor mode, refused in block mode.
+# limited: over the rate limit, refused with 429 without being inspected (block mode).
 # `rule` is the id of the signature rule that decided, or "" when the classifier did.
-ACTIONS = ("allowed", "blocked", "flagged", "error")
+ACTIONS = ("allowed", "blocked", "flagged", "error", "limited")
 
 
 @dataclass(frozen=True)

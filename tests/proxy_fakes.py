@@ -62,12 +62,14 @@ def malicious(_request: dict) -> dict:
 
 @asynccontextmanager
 async def proxy_client(mode: str = "block", transport: httpx.AsyncBaseTransport = None,
-                       predictor=benign, **kwargs):
+                       predictor=benign, rate_limit: int = 0, reload: float = 5.0, **kwargs):
     """An httpx client talking to the proxy, which talks to the fake upstream.
     Pass predictor=None to use the real classifier."""
     kwargs["predictor"] = predictor
     transport = transport or httpx.ASGITransport(app=fake_upstream())
-    app = create_app(Settings(upstream_url=UPSTREAM, mode=mode), transport=transport, **kwargs)
+    settings = Settings(upstream_url=UPSTREAM, mode=mode, rate_limit=rate_limit,
+                        rule_reload_seconds=reload)
+    app = create_app(settings, transport=transport, **kwargs)
     async with app.router.lifespan_context(app):
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),
                                      base_url="http://proxy.test") as client:

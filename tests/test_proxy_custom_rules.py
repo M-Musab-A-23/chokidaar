@@ -1,3 +1,5 @@
+import asyncio
+
 import pytest
 
 from proxy.logstore import LogStore
@@ -81,13 +83,46 @@ async def test_built_in_rules_still_come_first(store):
     assert decisions[0].rule == "sqli-tautology"
 
 
+async def _eventually(c, status):
+    for _ in range(100):
+        if (await c.get("/item", params={"id": "zz-marker-1"})).status_code == status:
+            return True
+        await asyncio.sleep(0.02)
+    return False
+
+
 @pytest.mark.anyio
-async def test_rules_approved_while_running_wait_for_a_restart(store):
+async def test_a_rule_approved_while_running_blocks_without_a_restart(store):
     from tests.proxy_fakes import benign, proxy_client
     rule_id = store.add_proposal(pattern=r"zz-marker-\d+", attack_type="sqli")
-    async with proxy_client("block", predictor=benign, store=store) as c:
+    async with proxy_client("block", predictor=benign, store=store, reload=0.02) as c:
         assert (await c.get("/item", params={"id": "zz-marker-1"})).status_code == 200
         store.approve(rule_id)
+        assert await _eventually(c, 403)
+        store.reject(rule_id)
+        assert await _eventually(c, 200)
+
+
+@pytest.mark.anyio
+async def test_reload_can_be_turned_off(store):
+    from tests.proxy_fakes import benign, proxy_client
+    rule_id = store.add_proposal(pattern=r"zz-marker-\d+", attack_type="sqli")
+    async with proxy_client("block", predictor=benign, store=store, reload=0) as c:
+        store.approve(rule_id)
+        await asyncio.sleep(0.1)
         assert (await c.get("/item", params={"id": "zz-marker-1"})).status_code == 200
-    async with proxy_client("block", predictor=benign, store=store) as c:
+
+
+@pytest.mark.anyio
+async def test_a_log_that_stops_being_readable_keeps_the_loaded_rules(store, monkeypatch, caplog):
+    from tests.proxy_fakes import benign, proxy_client
+    store.approve(store.add_proposal(pattern=r"zz-marker-\d+", attack_type="sqli"))
+
+    def broken(status=None):
+        raise OSError("disk gone")
+
+    async with proxy_client("block", predictor=benign, store=store, reload=0.02) as c:
+        monkeypatch.setattr(store, "proposals", broken)
+        await asyncio.sleep(0.1)
         assert (await c.get("/item", params={"id": "zz-marker-1"})).status_code == 403
+    assert "keeping the current rules" in caplog.text

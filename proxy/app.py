@@ -5,8 +5,9 @@ only records what it would have done.
 
 Run with: uvicorn proxy.app:create_app --factory
 """
+import asyncio
 import logging
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 
 import httpx
 from fastapi import FastAPI, Request, Response
@@ -19,8 +20,9 @@ from proxy.config import Settings, from_env
 from proxy.decisions import Decision, ensure_visible, record
 from proxy.extract import to_ml_request
 from proxy.logstore import LogStore
+from proxy.ratelimit import RateLimiter
 from proxy.reason import explain
-from proxy.rules import RULES, custom_rules, first_match
+from proxy.rules import RULES, first_match, rules_from
 
 logger = logging.getLogger("chokidaar.proxy")
 
@@ -33,9 +35,11 @@ HOP_BY_HOP = {
 UPSTREAM_TIMEOUT = httpx.Timeout(30.0, connect=5.0)
 WARM_UP_REQUEST = {"method": "GET", "path": "/", "query": "", "headers": {}, "body": ""}
 CLASSIFIER_FAILED = "The classifier failed, so the request could not be checked."
+RATE_LIMITED = "Too many requests from this address in one minute."
 # Decision.action -> requests.decision in the log store. "error" is stored as
 # what actually happened to the request: refused (block) or forwarded (allow).
-STORED_DECISION = {"allowed": "allow", "blocked": "block", "flagged": "flagged"}
+STORED_DECISION = {"allowed": "allow", "blocked": "block", "flagged": "flagged",
+                   "limited": "rate_limited"}
 
 
 def _hop_by_hop(headers: list) -> set:
@@ -155,6 +159,49 @@ async def _store(store: LogStore, decision: Decision, request: Request, body: by
                          decision.method, decision.path)
 
 
+def _over_limit(settings: Settings, ml_request: dict):
+    """Like _check, for a request over the rate limit: it is not inspected."""
+    base = dict(method=ml_request["method"], path=ml_request["path"],
+                query=ml_request["query"], mode=settings.mode, score=None,
+                reason=RATE_LIMITED)
+    if settings.mode == "block":
+        return Decision(**base, action="limited"), PlainTextResponse(
+            RATE_LIMITED, status_code=429,
+            headers={"retry-after": "60", "x-content-type-options": "nosniff"})
+    return Decision(**base, action="flagged"), None
+
+
+class _CustomRules:
+    """The built-in rules followed by the approved proposals. `current` is
+    replaced as a whole, never changed in place, because worker threads may be
+    going through it."""
+
+    def __init__(self, store: LogStore):
+        self.store = store
+        self.current = list(RULES)
+        self._approved = []
+
+    def reload(self) -> None:
+        """Pick up approvals made since the last call. If the log cannot be read
+        the rules loaded before stay in force."""
+        try:
+            approved = self.store.proposals("approved")
+        except Exception:
+            logger.exception("could not read approved rule proposals; keeping the current rules")
+            return
+        if approved == self._approved:
+            return
+        custom = rules_from(approved)
+        self.current = list(RULES) + custom
+        self._approved = approved
+        logger.info("loaded %d approved custom rule(s)", len(custom))
+
+    async def watch(self, seconds: float) -> None:
+        while True:
+            await asyncio.sleep(seconds)
+            await run_in_threadpool(self.reload)
+
+
 def create_app(settings: Settings = None, transport: httpx.AsyncBaseTransport = None,
                predictor=None, recorder=None, store: LogStore = None) -> FastAPI:
     """`predictor` defaults to ml.predict.predict, `recorder` to
@@ -168,20 +215,25 @@ def create_app(settings: Settings = None, transport: httpx.AsyncBaseTransport = 
     client = httpx.AsyncClient(
         transport=transport, timeout=UPSTREAM_TIMEOUT, follow_redirects=False
     )
-    # Built-in rules first, then the approved proposals, loaded once at startup.
-    rules = list(RULES)
+    # Built-in rules first, then the approved proposals.
+    rules = _CustomRules(store)
+    limiter = RateLimiter(settings.rate_limit) if settings.rate_limit else None
 
     @asynccontextmanager
     async def lifespan(_app):
-        custom = await run_in_threadpool(custom_rules, store)
-        rules.extend(custom)
-        if custom:
-            logger.info("loaded %d approved custom rule(s)", len(custom))
+        await run_in_threadpool(rules.reload)
         if predictor is None:
             # Load (or train) the model before the first request, not during it.
             # predict() loads it only if it is not loaded already.
             await run_in_threadpool(ml_predict.predict, WARM_UP_REQUEST)
+        watcher = None
+        if settings.rule_reload_seconds:
+            watcher = asyncio.create_task(rules.watch(settings.rule_reload_seconds))
         yield
+        if watcher:
+            watcher.cancel()
+            with suppress(asyncio.CancelledError):
+                await watcher
         await client.aclose()
 
     # No docs or schema routes: every path belongs to the protected app.
@@ -193,10 +245,13 @@ def create_app(settings: Settings = None, transport: httpx.AsyncBaseTransport = 
         ml_request = to_ml_request(request.method, _raw_path(request),
                                    request.scope.get("query_string", b""),
                                    request.headers.raw, body)
-        # Rules and classifier are CPU-bound and synchronous; keep them off the event loop.
-        decision, refusal = await run_in_threadpool(
-            _check, predictor or ml_predict.predict, settings, ml_request, rules
-        )
+        if limiter is not None and not limiter.allow(request.client.host if request.client else ""):
+            decision, refusal = _over_limit(settings, ml_request)
+        else:
+            # Rules and classifier are CPU-bound and synchronous; keep them off the event loop.
+            decision, refusal = await run_in_threadpool(
+                _check, predictor or ml_predict.predict, settings, ml_request, rules.current
+            )
         recorder(decision)
         await _store(store, decision, request, body, refused=refusal is not None)
         if refusal is not None:
