@@ -65,7 +65,9 @@ curl -i "http://localhost:8080/rest/products/search?q='%20OR%201=1--"
 
 Set `MODE=monitor` to log suspicious requests without blocking them
 (`MODE=monitor docker compose up`). Set `RATE_LIMIT_PER_MINUTE` to limit how
-many requests one address may make; it is off by default. The request log is kept at
+many requests one address may make; it is off by default. If another server sits
+in front of Chokidaar, list its address in `TRUSTED_PROXIES` so visitors are told
+apart (see `proxy/README.md`). The request log is kept at
 `/data/chokidaar.db` on the `chokidaar-data` volume.
 
 To run the rule suggestion job against the stack's log, with Ollama running on

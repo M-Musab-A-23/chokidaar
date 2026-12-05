@@ -50,7 +50,7 @@ If the application cannot be reached the proxy answers `502`, or `504` on a time
 - **No raw bodies in the log.** Only a SHA-256 hash is stored, so the log cannot leak submitted passwords or personal data.
 - **Plain-text refusals.** The block reason quotes part of the request, so it is sent as `text/plain` with `nosniff` and can never be rendered as HTML.
 - **Human approval for new rules.** The language model only proposes. A rule takes effect only after an admin approves it; a running proxy picks it up within a few seconds.
-- **No client IP header trust.** The logged IP is the address of the connection; `X-Forwarded-For` can be forged.
+- **Client IP headers are not trusted by default.** `X-Forwarded-For` can be forged, so the logged IP and the rate limit use the address of the connection. Only connections from `TRUSTED_PROXIES` may name another client.
 - **Small, local model.** Logistic regression takes about 1 ms per request and needs no GPU, so the proxy ships as one container or one executable.
 
 ## Configuration
@@ -60,6 +60,8 @@ If the application cannot be reached the proxy answers `502`, or `504` on a time
 | `UPSTREAM_URL` | proxy | The application to protect (required). |
 | `MODE` | proxy | `block` (default) or `monitor`. |
 | `LOG_DB` | proxy, dashboard, suggestions | SQLite file, default `logs/chokidaar.db`. |
+| `RATE_LIMIT_PER_MINUTE` | proxy | Requests one client address may make per minute; default 0, off. |
+| `TRUSTED_PROXIES` | proxy | Addresses whose `X-Forwarded-For` is believed; default none. |
 | `CHOKIDAAR_MODEL` | proxy | Path to a trained model file. |
 | `CHOKIDAAR_THRESHOLD` | proxy | Score at or above which the classifier calls a request malicious, default 0.5. |
 | `ADMIN_TOKEN` | dashboard | Required. The dashboard refuses to start without it. |

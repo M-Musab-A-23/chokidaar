@@ -104,7 +104,7 @@ Output:
 CREATE TABLE requests (
     id        INTEGER PRIMARY KEY AUTOINCREMENT,
     ts        TEXT NOT NULL,          -- UTC, ISO 8601
-    ip        TEXT,                   -- connection address; X-Forwarded-For is not trusted
+    ip        TEXT,                   -- connection address, or from X-Forwarded-For via TRUSTED_PROXIES
     method    TEXT NOT NULL,
     path      TEXT NOT NULL,          -- raw, URL-encoded
     query     TEXT NOT NULL DEFAULT '',
@@ -164,6 +164,8 @@ Each request also produces one JSON line on the `chokidaar.decisions` logger:
 | `UPSTREAM_URL` | proxy | required |
 | `MODE` | proxy | `block` (or `monitor`) |
 | `LOG_DB` | proxy, dashboard, suggestions | `logs/chokidaar.db` |
+| `RATE_LIMIT_PER_MINUTE` | proxy | `0` (off) |
+| `TRUSTED_PROXIES` | proxy | none |
 | `ADMIN_TOKEN` | dashboard | required |
 | `DASHBOARD_PORT` | dashboard | `8081` |
 | `SUGGEST_URL`, `SUGGEST_MODEL` | suggestions | `http://localhost:11434`, `llama3.1` |
@@ -201,8 +203,7 @@ Ordered by value. Each item names the files involved and what "done" means.
 
 5. **Dashboard usability.** Done: paging, search, CSV export, rule preview and the suggestion job.
 
-6. **Proxy hardening.** Rate limiting is done (`RATE_LIMIT_PER_MINUTE`). Still open:
-   - Optional trusted proxies: `TRUSTED_PROXIES` env var listing addresses whose `X-Forwarded-For` may be used for the logged IP.
+6. **Proxy hardening.** Rate limiting (`RATE_LIMIT_PER_MINUTE`) and trusted proxies (`TRUSTED_PROXIES`) are done. Still open:
    - WebSocket pass-through (currently not proxied).
    - Streaming large request and response bodies instead of buffering them in memory.
 

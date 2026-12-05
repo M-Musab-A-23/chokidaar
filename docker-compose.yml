@@ -12,6 +12,7 @@ services:
       UPSTREAM_URL: http://app:3000
       MODE: ${MODE:-block}
       RATE_LIMIT_PER_MINUTE: ${RATE_LIMIT_PER_MINUTE:-0}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
       LOG_DB: /data/chokidaar.db
     volumes:
       - chokidaar-data:/data
