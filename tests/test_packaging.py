@@ -18,3 +18,8 @@ def test_the_benign_samples_are_not_left_out_of_the_build_context():
     lines = _lines(".dockerignore")
     # A later "!" line brings the file back after the whole folder is ignored.
     assert lines.index(f"!{BENIGN}") > lines.index("tests")
+
+
+def test_the_image_does_not_let_uvicorn_believe_forwarded_addresses():
+    dockerfile = (Path(__file__).parent.parent / "Dockerfile").read_text(encoding="utf-8")
+    assert '"--no-proxy-headers"' in dockerfile

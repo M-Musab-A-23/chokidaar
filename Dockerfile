@@ -27,4 +27,4 @@ USER chokidaar
 
 EXPOSE 8080 8081
 
-CMD ["uvicorn", "proxy.app:create_app", "--factory", "--host", "0.0.0.0", "--port", "8080", "--no-server-header", "--no-date-header"]
+CMD ["uvicorn", "proxy.app:create_app", "--factory", "--host", "0.0.0.0", "--port", "8080", "--no-server-header", "--no-date-header", "--no-proxy-headers"]

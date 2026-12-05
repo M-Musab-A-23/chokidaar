@@ -3,7 +3,8 @@ rule matches, by the classifier, then either refused with a plain-language reaso
 whose response is passed back unchanged. MODE=monitor forwards everything and
 only records what it would have done.
 
-Run with: uvicorn proxy.app:create_app --factory
+Run with: uvicorn proxy.app:create_app --factory --no-proxy-headers
+(without that flag uvicorn itself believes X-Forwarded-For from this machine).
 """
 import asyncio
 import logging
@@ -16,6 +17,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.routing import request_response
 
 from ml import predict as ml_predict
+from proxy.clientip import client_address
 from proxy.config import Settings, from_env
 from proxy.decisions import Decision, ensure_visible, record
 from proxy.extract import to_ml_request
@@ -137,7 +139,7 @@ def _check(predictor, settings: Settings, ml_request: dict, rules: list = None):
     return Decision(**base, action="flagged", label=label, score=score, reason=reason), None
 
 
-async def _store(store: LogStore, decision: Decision, request: Request, body: bytes,
+async def _store(store: LogStore, decision: Decision, address: str, body: bytes,
                  refused: bool) -> None:
     """Write the request to the log store. Never raises: a broken log must not
     turn into a broken request."""
@@ -149,7 +151,7 @@ async def _store(store: LogStore, decision: Decision, request: Request, body: by
         await run_in_threadpool(
             store.add_request, method=decision.method, path=decision.path,
             query=decision.query, body=body, decision=stored,
-            ip=request.client.host if request.client else None,
+            ip=address or None,
             rule_id=decision.rule or None,
             ml_score=None if decision.action == "error" else decision.score,
             reason=decision.reason,
@@ -245,7 +247,10 @@ def create_app(settings: Settings = None, transport: httpx.AsyncBaseTransport = 
         ml_request = to_ml_request(request.method, _raw_path(request),
                                    request.scope.get("query_string", b""),
                                    request.headers.raw, body)
-        if limiter is not None and not limiter.allow(request.client.host if request.client else ""):
+        address = client_address(request.client.host if request.client else "",
+                                 request.headers.getlist("x-forwarded-for"),
+                                 settings.trusted_proxies)
+        if limiter is not None and not limiter.allow(address):
             decision, refusal = _over_limit(settings, ml_request)
         else:
             # Rules and classifier are CPU-bound and synchronous; keep them off the event loop.
@@ -253,7 +258,7 @@ def create_app(settings: Settings = None, transport: httpx.AsyncBaseTransport = 
                 _check, predictor or ml_predict.predict, settings, ml_request, rules.current
             )
         recorder(decision)
-        await _store(store, decision, request, body, refused=refusal is not None)
+        await _store(store, decision, address, body, refused=refusal is not None)
         if refusal is not None:
             return refusal
         return await _forward(client, settings.upstream_url, request, body)

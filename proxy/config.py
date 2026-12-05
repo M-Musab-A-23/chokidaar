@@ -2,6 +2,8 @@
 import os
 from dataclasses import dataclass
 
+from proxy.clientip import parse_trusted
+
 MODES = ("block", "monitor")
 DEFAULT_MODE = "block"
 DEFAULT_RELOAD_SECONDS = 5.0
@@ -13,6 +15,7 @@ class Settings:
     mode: str = DEFAULT_MODE
     rate_limit: int = 0                                  # requests per minute per IP; 0 is off
     rule_reload_seconds: float = DEFAULT_RELOAD_SECONDS  # 0 loads approved rules only at start
+    trusted_proxies: tuple = ()  # networks whose X-Forwarded-For is believed
 
     def __post_init__(self):
         if not self.upstream_url.startswith(("http://", "https://")):
@@ -30,8 +33,8 @@ class Settings:
 
 def from_env(environ=None) -> Settings:
     """UPSTREAM_URL is required. MODE is 'block' (default) or 'monitor'.
-    Optional: RATE_LIMIT_PER_MINUTE (default 0, off) and RULE_RELOAD_SECONDS
-    (default 5)."""
+    Optional: RATE_LIMIT_PER_MINUTE (default 0, off), RULE_RELOAD_SECONDS
+    (default 5) and TRUSTED_PROXIES (default none)."""
     environ = os.environ if environ is None else environ
     upstream = environ.get("UPSTREAM_URL", "").strip()
     if not upstream:
@@ -40,7 +43,8 @@ def from_env(environ=None) -> Settings:
     return Settings(upstream_url=upstream.rstrip("/"), mode=mode,
                     rate_limit=_number(environ, "RATE_LIMIT_PER_MINUTE", int, 0),
                     rule_reload_seconds=_number(environ, "RULE_RELOAD_SECONDS", float,
-                                                DEFAULT_RELOAD_SECONDS))
+                                                DEFAULT_RELOAD_SECONDS),
+                    trusted_proxies=parse_trusted(environ.get("TRUSTED_PROXIES", "")))
 
 
 def _number(environ, name: str, kind, default):

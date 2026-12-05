@@ -86,7 +86,9 @@ def main(argv=None) -> None:
     from proxy.app import create_app
 
     uvicorn.run(create_app, factory=True, host=args.host, port=args.port,
-                server_header=False, date_header=False)
+                server_header=False, date_header=False,
+                # Which forwarded addresses to believe is decided by TRUSTED_PROXIES.
+                proxy_headers=False)
 
 
 if __name__ == "__main__":
