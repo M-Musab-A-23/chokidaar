@@ -3,99 +3,277 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Chokidaar dashboard</title>
+  <title>Chokidaar console</title>
   <link rel="stylesheet" href="/static/app.css">
   <script src="/static/app.js" defer></script>
 </head>
 <body>
-  <section id="login" class="login" hidden>
-    <form id="login-form" class="panel">
-      <h1>Chokidaar</h1>
-      <label for="token">Admin token</label>
-      <input id="token" name="token" type="password" autocomplete="current-password" required>
-      <button type="submit">Sign in</button>
-      <p id="login-error" class="error" role="alert"></p>
-    </form>
-  </section>
 
-  <div id="app" hidden>
-    <header class="top">
-      <h1>Chokidaar</h1>
-      <span id="status" class="muted" aria-live="polite"></span>
-      <button id="logout" type="button" class="secondary">Sign out</button>
+<svg class="sprite" aria-hidden="true" focusable="false">
+  <symbol id="i-brand" viewBox="0 0 32 32" fill="none" stroke-linecap="round">
+    <g class="brand-ring" stroke-width="1.2"><circle cx="16" cy="16" r="12.5"/><path d="M16 1.5v3M16 27.5v3M1.5 16h3M27.5 16h3M5.7 5.7l1.6 1.6M24.7 24.7l1.6 1.6M26.3 5.7l-1.6 1.6M7.3 24.7l-1.6 1.6"/></g>
+    <path class="brand-eye" stroke-width="1.3" d="M8.5 16c2.2-3.3 4.7-5 7.5-5s5.3 1.7 7.5 5c-2.2 3.3-4.7 5-7.5 5s-5.3-1.7-7.5-5z"/>
+    <circle class="brand-pupil" cx="16" cy="16" r="2.3"/>
+  </symbol>
+  <symbol id="i-overview" viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v4h-7zM13 11h7v9h-7zM4 14h7v6H4z"/></symbol>
+  <symbol id="i-requests" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></symbol>
+  <symbol id="i-ip" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.5 3.5 5.500 3.5 9s-1 6.500-3.5 9c-2.500-2.500-3.500-5.500-3.500-9s1-6.500 3.500-9z"/></symbol>
+  <symbol id="i-endpoint" viewBox="0 0 24 24"><path d="M8 5 3 12l5 7M16 5l5 7-5 7M14 4l-4 16"/></symbol>
+  <symbol id="i-rules" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.500-3.400 8-8 9-4.600-1-8-4.500-8-9V6zM8.500 12l2.500 2.500 4.500-5"/></symbol>
+  <symbol id="i-out" viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><path d="M12 3v2M12 19v2M5 12H3M21 12h-2M6.300 6.300 4.900 4.900M19.100 19.100l-1.400-1.400M6.300 17.700l-1.400 1.400M19.100 4.900l-1.400 1.400M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.800A9 9 0 1 1 11.200 3a7 7 0 0 0 9.800 9.800z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.500-3.500"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.600-7 10-7 10 7 10 7-3.600 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+</svg>
+
+<section id="login" class="login" hidden>
+  <div class="login-slab" aria-hidden="true">
+    <div class="brand"><svg class="brand-mark"><use href="#i-brand"/></svg><span><strong>CHOKIDAAR</strong><small>Web application firewall</small></span></div>
+    <svg class="login-dial" viewBox="0 0 620 620" fill="none">
+      <circle class="dial-outer" cx="310" cy="310" r="300"/>
+      <circle class="dial-ticks" cx="310" cy="310" r="236"/>
+      <path class="dial-eye" d="M150 310c48-72 101-108 160-108s112 36 160 108c-48 72-101 108-160 108s-112-36-160-108z"/>
+      <circle class="dial-eye" cx="310" cy="310" r="46"/>
+      <circle class="dial-pupil" cx="310" cy="310" r="10"/>
+    </svg>
+    <div class="login-claim">
+      <span class="eyebrow accent">The watchman · <span lang="ur" dir="rtl">چوکیدار</span></span>
+      <p class="display">Every request,<br>on watch.</p>
+      <span class="eyebrow">I. Inspect&emsp;II. Decide&emsp;III. Improve</span>
+    </div>
+  </div>
+  <form id="login-form" class="login-form" aria-labelledby="login-title">
+    <span class="eyebrow">Admin console — Sign in</span>
+    <h1 id="login-title">Sign in<span class="accent">.</span></h1>
+    <p class="sub">Use the admin token the dashboard was started with.</p>
+    <div class="field">
+      <label for="token" class="eyebrow">Admin token</label>
+      <div class="token-box">
+        <input id="token" name="token" type="password" class="mono" autocomplete="current-password" placeholder="Paste the admin token" spellcheck="false" required aria-describedby="login-error">
+        <button id="token-show" type="button" class="icon-btn bare" aria-label="Show token" aria-pressed="false"><svg class="icon"><use href="#i-eye"/></svg></button>
+      </div>
+      <p id="login-error" class="error" role="alert"></p>
+    </div>
+    <button id="login-submit" type="submit" class="btn primary big"><span id="login-label">Sign in</span><span aria-hidden="true" class="mono">→</span></button>
+    <p class="note mono">Token lives in this tab only and is cleared on sign-out or when the tab closes.</p>
+  </form>
+</section>
+
+<div id="app" class="shell" hidden>
+  <nav class="sidebar" aria-label="Primary">
+    <a class="brand" href="#overview" aria-label="Chokidaar home"><svg class="brand-mark"><use href="#i-brand"/></svg><span class="full"><strong>CHOKIDAAR</strong><small>WAF · Console</small></span></a>
+    <div class="nav-group"><span class="eyebrow full">Monitor <i>01</i></span>
+      <a href="#overview" data-nav="overview" title="Overview"><svg class="icon"><use href="#i-overview"/></svg><span class="nav-label">Overview</span></a>
+    </div>
+    <div class="nav-group"><span class="eyebrow full">Investigate <i>02</i></span>
+      <a href="#requests" data-nav="requests" title="Requests"><svg class="icon"><use href="#i-requests"/></svg><span class="nav-label">Requests</span></a>
+      <a href="#risk/ip" data-nav="risk/ip" title="IP risk"><svg class="icon"><use href="#i-ip"/></svg><span class="nav-label">IP risk</span></a>
+      <a href="#risk/endpoints" data-nav="risk/endpoints" title="Endpoint risk" class="not-mobile"><svg class="icon"><use href="#i-endpoint"/></svg><span class="nav-label">Endpoint risk</span></a>
+    </div>
+    <div class="nav-group"><span class="eyebrow full">Improve <i>03</i></span>
+      <a href="#rules" data-nav="rules" title="Rule suggestions"><svg class="icon"><use href="#i-rules"/></svg><span class="nav-label">Rules</span><span id="nav-pending" class="count" hidden></span></a>
+    </div>
+    <div class="nav-foot">
+      <div class="system full"><span class="eyebrow">System</span><span class="system-row">Model server<i></i><span id="model-state">—</span></span></div>
+      <button id="logout" type="button" class="btn quiet" title="Sign out"><svg class="icon"><use href="#i-out"/></svg><span class="full">Sign out</span></button>
+    </div>
+  </nav>
+
+  <main>
+    <header class="page-head">
+      <div class="titles"><span id="page-eyebrow" class="eyebrow">01 — Monitor</span><h1 id="page-title">Overview</h1></div>
+      <span id="status" class="status" role="status"><i class="dot"></i><span id="status-text">Loading…</span><button id="resume" type="button" hidden>Resume</button></span>
+      <div id="export-box" class="export" hidden>
+        <button id="export" type="button" class="btn primary"><svg class="icon"><use href="#i-download"/></svg>Export CSV</button>
+        <small>Current filters,<br>up to 10,000 rows</small>
+      </div>
+      <button id="pause" type="button" class="icon-btn" aria-label="Pause auto-refresh" aria-pressed="false"><svg class="icon"><use href="#i-pause"/></svg></button>
+      <button id="theme" type="button" class="icon-btn" aria-label="Switch theme"><svg class="icon"><use href="#i-sun"/></svg></button>
+      <button id="logout-small" type="button" class="icon-btn mobile-only" aria-label="Sign out"><svg class="icon"><use href="#i-out"/></svg></button>
+      <div id="risk-tabs" class="tabs" role="tablist" aria-label="Risk by" hidden>
+        <a role="tab" href="#risk/ip" data-risk="ip">IP addresses</a>
+        <a role="tab" href="#risk/endpoints" data-risk="endpoints">Endpoints</a>
+      </div>
     </header>
 
-    <main>
-      <section aria-label="Summary" class="cards">
-        <div class="card"><span class="label">Requests</span><span id="c-total" class="value">-</span></div>
-        <div class="card"><span class="label">Allowed</span><span id="c-allow" class="value">-</span></div>
-        <div class="card block"><span class="label">Blocked</span><span id="c-block" class="value">-</span></div>
-        <div class="card flagged"><span class="label">Flagged</span><span id="c-flagged" class="value">-</span></div>
-        <div class="card"><span class="label">Blocked share</span><span id="c-share" class="value">-</span></div>
-      </section>
+    <div id="banner" class="banner" role="alert" hidden><span id="banner-text"></span><button id="retry" type="button" class="btn">Retry now</button></div>
 
-      <section class="panel">
-        <div class="panel-head">
-          <h2>Attack timeline, last 24 hours</h2>
-          <span class="legend"><i class="swatch requests"></i>Requests <i class="swatch blocks"></i>Blocked</span>
+    <!-- 01 Overview -->
+    <section id="view-overview" class="view" aria-label="Overview">
+      <section class="panel hero" aria-label="Summary">
+        <div class="kpis">
+          <div class="kpi" data-tone="total"><span class="eyebrow">Requests <i>○</i></span><span id="c-total" class="metric">—</span><svg class="meter" aria-hidden="true"><rect width="100%" height="100%"/></svg><small>all logged requests</small></div>
+          <div class="kpi" data-tone="allow"><span class="eyebrow">Allowed <i>●</i></span><span id="c-allow" class="metric">—</span><svg class="meter" aria-hidden="true"><rect id="m-allow" width="0" height="100%"/></svg><small id="s-allow">&nbsp;</small></div>
+          <div class="kpi" data-tone="block"><span class="eyebrow">Blocked <i>■</i></span><span id="c-block" class="metric">—</span><svg class="meter" aria-hidden="true"><rect id="m-block" width="0" height="100%"/></svg><small id="s-block">&nbsp;</small></div>
+          <div class="kpi" data-tone="flagged"><span class="eyebrow">Flagged <i>▲</i></span><span id="c-flagged" class="metric">—</span><svg class="meter" aria-hidden="true"><rect id="m-flagged" width="0" height="100%"/></svg><small>monitor mode · forwarded</small></div>
+          <div class="kpi" data-tone="rate"><span class="eyebrow">Rate-limited <i>◆</i></span><span id="c-rate" class="metric">—</span><svg class="meter" aria-hidden="true"><rect id="m-rate" width="0" height="100%"/></svg><small id="s-rate">&nbsp;</small></div>
+          <div class="kpi" data-tone="share"><span class="eyebrow">Blocked share <i>%</i></span><span id="c-share" class="metric">—</span><svg class="meter" aria-hidden="true"><rect id="m-share" width="0" height="100%"/></svg><small>blocked ÷ total</small></div>
         </div>
-        <svg id="timeline" class="timeline" viewBox="0 0 720 200" role="img"
-             aria-label="Requests and blocked requests per hour for the last 24 hours"></svg>
+        <div class="mix">
+          <span class="eyebrow">Composition · all logged</span>
+          <div><svg id="mix-bar" class="mix-bar" aria-hidden="true"></svg><div id="mix-legend" class="legend mono"></div></div>
+        </div>
       </section>
 
-      <div class="grid">
-        <section class="panel">
-          <h2>Top blocked IPs</h2>
-          <table>
-            <thead><tr><th>IP</th><th class="num">Blocks</th></tr></thead>
-            <tbody id="top-ips"></tbody>
-          </table>
-          <p class="hint muted">Select an IP to show only its requests.</p>
-        </section>
-
-        <section class="panel">
-          <div class="panel-head">
-            <h2>Rule suggestions</h2>
-            <label>Status
-              <select id="suggestion-status">
-                <option value="pending" selected>Pending</option>
-                <option value="approved">Approved</option>
-                <option value="rejected">Rejected</option>
-                <option value="">All</option>
-              </select>
-            </label>
+      <section class="panel traffic">
+        <div class="traffic-main">
+          <div class="panel-head plain">
+            <div class="titles"><span class="eyebrow">Fig. 01 — Hourly traffic</span><h2>Requests against blocks, last 24 hours</h2></div>
+            <div class="legend mono"><span><i class="key requests"></i>Requests</span><span><i class="key blocks"></i>Blocked</span><span><i class="key anomaly"></i>Anomaly &gt; 3×</span></div>
           </div>
-          <ul id="suggestions" class="suggestions"></ul>
-          <p class="hint muted">Approved rules take effect when the proxy restarts.</p>
+          <div id="timeline" class="chart"></div>
+        </div>
+        <aside id="facts" class="facts"></aside>
+      </section>
+
+      <div class="duo">
+        <section class="panel">
+          <div class="panel-head"><div class="titles"><span class="eyebrow">Fig. 02 — Sources · all logged</span><h2>Top blocked IPs</h2></div><a class="more" href="#risk/ip">IP risk →</a></div>
+          <ol id="top-ips" class="top-ips"></ol>
+          <p class="foot mono">Select an IP to filter recent requests · select again to clear · score is 24 h risk</p>
+        </section>
+        <section class="panel column">
+          <div class="panel-head"><div class="titles"><span class="eyebrow">Queue — Improve</span><h2>Rule suggestions <span id="queue-count" class="info"></span></h2></div><a class="more" href="#rules">Review →</a></div>
+          <div id="queue"></div>
+          <p class="foot mono push">Approved rules become active within a few seconds</p>
         </section>
       </div>
 
       <section class="panel">
         <div class="panel-head">
-          <h2>Recent requests</h2>
-          <div class="filters">
-            <label>Decision
-              <select id="decision">
-                <option value="">All</option>
-                <option value="allow">Allowed</option>
-                <option value="block">Blocked</option>
-                <option value="flagged">Flagged</option>
-              </select>
-            </label>
-            <label>IP <input id="ip" type="text" maxlength="64" spellcheck="false" placeholder="any"></label>
-          </div>
+          <div class="titles grow"><span class="eyebrow">Log — Latest</span><h2>Recent requests</h2></div>
+          <button id="recent-ip" type="button" class="chip mono" aria-label="Remove IP filter" hidden></button>
+          <a class="more" href="#requests">Investigate →</a>
         </div>
         <div class="scroll">
-          <table>
-            <thead>
-              <tr><th>Time</th><th>IP</th><th>Method</th><th>Path</th><th>Decision</th>
-                  <th>Rule</th><th class="num">Score</th><th>Reason</th></tr>
-            </thead>
-            <tbody id="requests"></tbody>
+          <table class="log">
+            <thead><tr><th>Time</th><th>Source</th><th>Request</th><th>Decision</th><th>Rule</th><th class="num">ML</th><th>Reason</th></tr></thead>
+            <tbody id="recent"></tbody>
           </table>
         </div>
       </section>
-    </main>
+    </section>
+
+    <!-- 02 Requests -->
+    <section id="view-requests" class="view flush" aria-label="Requests" hidden>
+      <div class="filters">
+        <label class="search"><span class="sr">Search path and query string</span><svg class="icon"><use href="#i-search"/></svg>
+          <input id="search" type="search" class="mono" maxlength="200" spellcheck="false" placeholder="Search path and query across the whole log"><kbd>/</kbd></label>
+        <div id="decision" class="segmented" role="group" aria-label="Decision">
+          <button type="button" data-value="" aria-pressed="true">All</button>
+          <button type="button" data-value="allow" aria-pressed="false"><i class="allow">●</i>Allowed</button>
+          <button type="button" data-value="block" aria-pressed="false"><i class="block">■</i>Blocked</button>
+          <button type="button" data-value="flagged" aria-pressed="false"><i class="flagged">▲</i>Flagged</button>
+          <button type="button" data-value="rate_limited" aria-pressed="false"><i class="rate">◆</i>Rate-ltd</button>
+        </div>
+        <label class="ip-box"><span>IP</span><input id="ip" type="text" class="mono" maxlength="64" spellcheck="false" placeholder="any"></label>
+        <button id="clear" type="button" class="link" hidden>Clear filters</button>
+        <span id="search-note" class="mono note" hidden>Searched on the server · whole log</span>
+      </div>
+      <div class="investigate">
+        <section class="log-pane" aria-label="Request log">
+          <div class="scroll grow">
+            <table class="log">
+              <thead><tr><th>Time ↓</th><th>Source</th><th>Request</th><th>Decision</th><th>Rule</th><th class="num">ML</th><th>Reason</th></tr></thead>
+              <tbody id="requests" class="selectable"></tbody>
+            </table>
+            <div id="no-requests" class="empty" hidden><span class="eyebrow">No matches</span><strong id="no-requests-title"></strong><span id="no-requests-text"></span><button id="clear-empty" type="button" class="btn">Clear filters</button></div>
+          </div>
+          <nav class="pager" aria-label="Pages"><span class="eyebrow grow">Newest first · 100 per page</span><button id="newest" type="button" class="btn">⇤ Newest</button><button id="older" type="button" class="btn">Older →</button></nav>
+        </section>
+        <div id="drawer-backdrop" class="drawer-backdrop" hidden></div>
+        <aside id="drawer" class="drawer" aria-label="Request details" tabindex="-1" hidden>
+          <div class="drawer-head"><span id="d-title" class="eyebrow grow"></span>
+            <button id="d-newer" type="button" class="icon-btn mono" aria-label="Newer request" title="Newer (K)">K</button>
+            <button id="d-older" type="button" class="icon-btn mono" aria-label="Older request" title="Older (J)">J</button>
+            <button id="d-close" type="button" class="icon-btn" aria-label="Close details" title="Close (Esc)">✕</button></div>
+          <div id="d-body" class="drawer-body"></div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- 02 Risk -->
+    <section id="view-risk" class="view" aria-label="Risk analysis" hidden>
+      <section class="panel risk-summary" aria-label="Risk distribution">
+        <div class="lead"><span id="lead-label" class="eyebrow">Highest risk now</span><span id="lead-score" class="metric huge">—</span><span id="lead-key" class="mono"></span><span id="lead-note" class="mono note"></span></div>
+        <div class="spread"><div id="tiers" class="tiers"></div><svg id="tier-bar" class="mix-bar" aria-hidden="true"></svg></div>
+      </section>
+      <section class="panel">
+        <div class="panel-head"><div class="titles"><span id="risk-eyebrow" class="eyebrow">Table 01 — Ranked by score</span><h2 id="risk-title">IP addresses</h2></div><span class="eyebrow">Last 24 hours · select a column to sort</span></div>
+        <div class="scroll">
+          <table class="risk">
+            <thead><tr id="risk-head">
+              <th class="rank">No.</th>
+              <th><button type="button" data-sort="key" id="risk-key-head">IP address</button></th>
+              <th class="num"><button type="button" data-sort="requests">Requests</button></th>
+              <th class="num"><button type="button" data-sort="blocks">Blocked</button></th>
+              <th class="num"><button type="button" data-sort="flagged">Flagged</button></th>
+              <th><button type="button" data-sort="mean_ml">Mean ML</button></th>
+              <th><button type="button" data-sort="risk">Risk score</button></th>
+            </tr></thead>
+            <tbody id="risk-rows"></tbody>
+          </table>
+        </div>
+        <div class="pager"><span id="risk-foot" class="mono note grow"></span><button id="risk-more" type="button" class="btn" hidden>Show more</button></div>
+      </section>
+      <p class="lede">Risk is a 0–100 score the server computes for the last 24 hours. Newer requests weigh more. Only High and Critical take colour.</p>
+    </section>
+
+    <!-- 03 Rules -->
+    <section id="view-rules" class="view" aria-label="Rule suggestions" hidden>
+      <div id="no-model" class="notice" role="status" hidden><span aria-hidden="true">▲</span><span><strong>Model server not configured.</strong> Generating suggestions needs it (set SUGGEST_URL), so that panel is hidden. Preview, Approve and Reject still work.</span></div>
+      <section id="generate" class="panel generate" aria-labelledby="gen-title" hidden>
+        <div class="gen-side"><span class="eyebrow">Model server</span><h2 id="gen-title">Generate suggestions</h2>
+          <p>The model reads logged requests, groups similar attacks and proposes patterns. A run can take up to 2 minutes, and a second run can give different results.</p>
+          <div class="row"><button id="gen-preview" type="button" class="btn">Preview run</button><button id="gen-save" type="button" class="btn primary">Run and save</button></div>
+          <small>Preview run saves nothing. Run and save adds new suggestions to Pending.</small></div>
+        <div id="gen-result" class="gen-result" aria-live="polite"></div>
+      </section>
+      <div class="rules-layout">
+        <section class="rules-main" aria-label="Suggestions">
+          <div class="row spread-row">
+            <div id="suggestion-status" class="segmented" role="tablist" aria-label="Status">
+              <button type="button" role="tab" data-value="pending" aria-selected="true">Pending <b></b></button>
+              <button type="button" role="tab" data-value="approved" aria-selected="false">Approved <b></b></button>
+              <button type="button" role="tab" data-value="rejected" aria-selected="false">Rejected <b></b></button>
+              <button type="button" role="tab" data-value="" aria-selected="false">All <b></b></button>
+            </div>
+            <span class="mono note">Mined from blocked + flagged traffic</span>
+          </div>
+          <ul id="suggestions" class="suggestions"></ul>
+          <div id="no-suggestions" class="empty boxed" hidden><strong id="no-suggestions-title"></strong><span>New suggestions appear when a suggestion run finds a repeating pattern your rules miss.</span></div>
+        </section>
+        <aside class="rules-side">
+          <div class="panel corner pad"><span class="eyebrow">Active custom rules</span><span id="active-count" class="metric huge">0</span><span id="active-ids" class="mono accent"></span><span class="sub">Approved suggestions run as custom-&lt;number&gt; rules and become active within a few seconds.</span></div>
+          <div class="panel pad"><span class="eyebrow">Before approving</span><ol class="checks"><li>Preview to see what the pattern matches in logged requests.</li><li>Check hits on built-in clean samples; anything above zero can block real users.</li><li>Prefer narrow patterns. An over-broad rule blocks every match.</li></ol></div>
+        </aside>
+      </div>
+    </section>
+  </main>
+</div>
+
+<dialog id="approve" class="dialog" aria-labelledby="approve-title">
+  <div class="dialog-body">
+    <span class="eyebrow block">■ Changes enforcement</span>
+    <h2 id="approve-title">Approve rule?</h2>
+    <p id="approve-text" class="sub"></p>
+    <code id="approve-pattern" class="pattern"></code>
+    <div class="pair mono"><span><small>Attack type</small><span id="approve-type"></span></span><span><small>Preview</small><span id="approve-preview"></span></span></div>
+    <label class="ack"><input id="approve-ack" type="checkbox"><span>I reviewed the pattern and its preview, and accept that matching requests will be blocked.</span></label>
   </div>
+  <div class="dialog-foot"><button id="approve-cancel" type="button" class="btn">Cancel</button><button id="approve-confirm" type="button" class="btn primary" disabled>Approve rule</button></div>
+</dialog>
+
+<dialog id="expired" class="dialog small" aria-labelledby="expired-title">
+  <div class="dialog-body"><h2 id="expired-title">Your session has ended</h2><p class="sub">The token is no longer accepted, so live updates have stopped.</p></div>
+  <div class="dialog-foot"><button id="expired-ok" type="button" class="btn primary">Sign in again</button></div>
+</dialog>
+
+<div id="toast" class="toast" role="status" hidden><span id="toast-text"></span><button id="toast-action" type="button" class="link" hidden></button><button id="toast-close" type="button" class="icon-btn bare" aria-label="Dismiss">✕</button></div>
+<div id="tip" class="tip" role="tooltip" hidden></div>
 </body>
 </html>
