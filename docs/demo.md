@@ -8,7 +8,7 @@ The main path uses Docker, with OWASP Juice Shop as the protected app. The comma
 
 - Run the whole script once. The first `docker compose up --build` downloads images and trains the classifier, which takes a few minutes and needs a network connection.
 - Free ports 8080 and 8081: stop any proxy or dashboard that is already running.
-- The classifier has known false positives: some ordinary requests are blocked. Use the requests below, which have been tried. If browsing Juice Shop by hand shows a block page, that is the cause.
+- The classifier no longer blocks any of the 49 normal sample requests, but ordinary requests that look like attacks (a search for `../` or `alert()`) can still be blocked. Use the requests below, which have been tried. If browsing Juice Shop by hand shows a block page, check the reason it gives.
 
 ## 1. Start with an empty log
 
