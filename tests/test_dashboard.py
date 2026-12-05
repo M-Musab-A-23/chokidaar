@@ -78,13 +78,13 @@ async def test_summary_counts_each_decision(client, store):
         log(store, decision)
     r = await client.get("/api/summary", headers=AUTH)
     assert r.status_code == 200
-    assert r.json() == {"counts": {"allow": 2, "block": 1, "flagged": 1},
+    assert r.json() == {"counts": {"allow": 2, "block": 1, "flagged": 1, "rate_limited": 0},
                         "total": 4, "blocked_share": 0.25}
 
 
 async def test_summary_on_an_empty_log(client):
     r = await client.get("/api/summary", headers=AUTH)
-    assert r.json() == {"counts": {"allow": 0, "block": 0, "flagged": 0},
+    assert r.json() == {"counts": {"allow": 0, "block": 0, "flagged": 0, "rate_limited": 0},
                         "total": 0, "blocked_share": 0.0}
 
 
