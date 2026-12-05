@@ -1,6 +1,7 @@
 import asyncio
 import csv
 import io
+import re
 import threading
 
 import httpx
@@ -177,3 +178,15 @@ async def test_page_has_no_inline_script_or_style(store):
         html = (await c.get("/")).text
     assert "<style" not in html and " style=" not in html and " onclick=" not in html.lower()
     assert html.count("<script") == 1 and 'src="/static/app.js"' in html
+
+
+async def test_every_font_the_page_asks_for_is_served_by_the_dashboard(store):
+    async with dashboard(store) as c:
+        css = (await c.get("/static/app.css")).text
+        urls = re.findall(r'url\("([^"]+)"\)', css)
+        assert urls and all(u.startswith("/static/fonts/") for u in urls)
+        for url in urls:
+            r = await c.get(url)
+            assert (r.status_code, r.headers["content-type"], r.content[:4]) == (200, "font/woff2", b"wOF2")
+        for name in ("space-grotesk", "inter", "ibm-plex-mono"):
+            assert "SIL OPEN FONT LICENSE" in (await c.get(f"/static/fonts/OFL-{name}.txt")).text

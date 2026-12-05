@@ -31,7 +31,7 @@ The page refreshes every 5 seconds. Refreshing pauses while a request is open in
 - **Risk**: IP addresses and endpoints over the last 24 hours, ranked by risk score. Path segments that are only a number are grouped as `{n}`.
 - **Rules**: suggestions with **Preview** (what the pattern matches in the log and in the built-in clean samples), **Approve** (needs an acknowledgement) and **Reject** (with undo). A running proxy picks up approvals within a few seconds. With a model server configured, **Preview run** and **Run and save** run the suggestion job; saving asks the model again, so results can differ from the preview.
 
-The layout works from phone width up. The page asks for the Space Grotesk, Inter and IBM Plex Mono faces and falls back to system fonts; they are not bundled.
+The layout works from phone width up. The Space Grotesk, Inter and IBM Plex Mono faces (Latin subsets, from the Fontsource packages) are in `static/fonts` with their SIL Open Font License texts, so nothing is loaded from other sites.
 
 ### Risk score
 
