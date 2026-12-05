@@ -28,6 +28,12 @@ services:
       ADMIN_TOKEN: ${ADMIN_TOKEN:-}
       DASHBOARD_PORT: "8081"
       LOG_DB: /data/chokidaar.db
+      # Model server for rule suggestions. For Ollama running on the host, set
+      # SUGGEST_URL=http://host.docker.internal:11434.
+      SUGGEST_URL: ${SUGGEST_URL:-}
+      SUGGEST_MODEL: ${SUGGEST_MODEL:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       - chokidaar-data:/data
     ports:
