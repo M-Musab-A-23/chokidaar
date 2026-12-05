@@ -9,6 +9,7 @@ text.
 import csv
 import hmac
 import io
+import mimetypes
 import os
 import threading
 from datetime import datetime, timedelta, timezone
@@ -33,6 +34,8 @@ def token_from_env(environ=None) -> str:
 
 
 TIMELINE_HOURS = 24
+# Not every system knows the type of a web font.
+mimetypes.add_type("font/woff2", ".woff2")
 CSV_ROW_LIMIT = 10000
 CSV_COLUMNS = [c.strip() for c in REQUEST_COLUMNS.split(",") if c.strip() != "body_hash"]
 # A spreadsheet runs a cell starting with one of these as a formula.
