@@ -33,8 +33,9 @@ The detection track is finished. To get the system working end to end, a first v
 | `ml/train.py` | `python -m ml.train [--csic]` trains and saves `models/model.joblib`. `--csic` adds the CSIC training split. |
 | `ml/predict.py` | `predict(request)`, the only function the proxy calls. Loads the model once. |
 | `ml/evaluate.py`, `ml/evaluate_csic.py` | Precision, recall, F1, false alarm rate, threshold trade-off and time per request. |
+| `ml/evaluate_samples.py`, `ml/holdout.json` | The whole detector on the sample payloads and on held-out requests never used for training or tuning. |
 
-Results on CSIC 2010 (full details in `docs/evaluation.md`): rules plus the classifier trained on generated data and the CSIC split reach F1 0.954 with a 2.5% false alarm rate at threshold 0.5, and about 1.2 ms per request. At threshold 0.8 the false alarm rate drops to 0.3% with 88% recall. A model trained only on generated data catches about 20% of CSIC attacks, so the model must be trained on traffic that looks like the protected application.
+Results (full details in `docs/evaluation.md`): the shipped setup, rules plus the classifier trained on generated data, blocks 0 of 49 normal sample requests and 2 of 40 held-out normal requests, blocks every attack in both sets, and raises no false alarms on CSIC 2010's 36,000 normal requests, but finds only 14.8% of CSIC's attacks (mostly parameter tampering). With CSIC training data the classifier reaches F1 0.953 on CSIC, at a 2.4% false alarm rate. About 1.1 ms per request.
 
 ### Web side (`proxy/`, `dashboard/`, packaging)
 
@@ -195,7 +196,7 @@ Ordered by value. Each item names the files involved and what "done" means.
 
 2. **Live attack tests against Juice Shop.** `tests/attacks/test_live.py` sends every payload through the running proxy, skipped unless `CHOKIDAAR_LIVE_URL` is set (see `tests/attacks/README.md`).
    - Run against Juice Shop: all 54 attacks are blocked, and 40 of the 49 normal payloads get the app's own status.
-   - Not done yet: the classifier blocks the other 9 normal payloads (detection track).
+   - The detection track has since fixed the classifier side: in-process, no normal payload is blocked and every attack is (`tests/test_ml_samples.py`). Re-run the live tests to confirm 49 of 49 through the proxy.
 
 3. **Risk score per IP and per endpoint.** Done: `LogStore.risk`, `/api/risk/*`, the Risk page.
 
