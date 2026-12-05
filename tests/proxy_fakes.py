@@ -8,6 +8,7 @@ from fastapi.responses import JSONResponse
 from starlette.routing import request_response
 
 from proxy.app import create_app
+from proxy.clientip import parse_trusted
 from proxy.config import Settings
 
 UPSTREAM = "http://upstream.test"
@@ -62,13 +63,14 @@ def malicious(_request: dict) -> dict:
 
 @asynccontextmanager
 async def proxy_client(mode: str = "block", transport: httpx.AsyncBaseTransport = None,
-                       predictor=benign, rate_limit: int = 0, reload: float = 5.0, **kwargs):
+                       predictor=benign, rate_limit: int = 0, reload: float = 5.0,
+                       trusted: str = "", **kwargs):
     """An httpx client talking to the proxy, which talks to the fake upstream.
     Pass predictor=None to use the real classifier."""
     kwargs["predictor"] = predictor
     transport = transport or httpx.ASGITransport(app=fake_upstream())
     settings = Settings(upstream_url=UPSTREAM, mode=mode, rate_limit=rate_limit,
-                        rule_reload_seconds=reload)
+                        rule_reload_seconds=reload, trusted_proxies=parse_trusted(trusted))
     app = create_app(settings, transport=transport, **kwargs)
     async with app.router.lifespan_context(app):
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),

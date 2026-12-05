@@ -74,7 +74,7 @@ def test_main_starts_uvicorn_with_the_app_factory(monkeypatch):
     from proxy.app import create_app
     assert calls == [(create_app, {
         "factory": True, "host": "127.0.0.1", "port": 9000,
-        "server_header": False, "date_header": False,
+        "server_header": False, "date_header": False, "proxy_headers": False,
     })]
     assert (os.environ["UPSTREAM_URL"], os.environ["MODE"], os.environ["LOG_DB"]) == \
         (UPSTREAM, "block", "x.db")
