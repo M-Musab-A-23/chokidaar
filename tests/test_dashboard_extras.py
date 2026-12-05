@@ -190,3 +190,20 @@ async def test_every_font_the_page_asks_for_is_served_by_the_dashboard(store):
             assert (r.status_code, r.headers["content-type"], r.content[:4]) == (200, "font/woff2", b"wOF2")
         for name in ("space-grotesk", "inter", "ibm-plex-mono"):
             assert "SIL OPEN FONT LICENSE" in (await c.get(f"/static/fonts/OFL-{name}.txt")).text
+
+
+def _luminance(colour: str) -> float:
+    channels = [int(colour[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    linear = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
+    return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+
+
+async def test_light_theme_text_colours_are_readable(store):
+    async with dashboard(store) as c:
+        css = (await c.get("/static/app.css")).text
+    block = re.search(r':root\[data-theme="light"\] \{(.*?)\}', css, re.S).group(1)
+    colours = dict(re.findall(r"--([\w]+): (#[0-9A-Fa-f]{6})", block))
+    background = _luminance(colours["bg"])
+    for name in ("text", "text2", "muted", "brass", "block", "flag", "rate", "allow", "info"):
+        ratio = (background + 0.05) / (_luminance(colours[name]) + 0.05)
+        assert ratio >= 5, f"--{name} has a contrast of only {ratio:.1f}"
