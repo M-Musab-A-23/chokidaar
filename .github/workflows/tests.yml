@@ -1,5 +1,8 @@
 name: tests
 on: [push, pull_request]
+# Both jobs only read the code.
+permissions:
+  contents: read
 jobs:
   test:
     runs-on: ubuntu-latest
