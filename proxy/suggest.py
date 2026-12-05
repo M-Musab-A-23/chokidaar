@@ -202,8 +202,9 @@ def validate(proposal, benign: list) -> str:
         return f"pattern is shorter than {MIN_PATTERN_LENGTH} characters"
     try:
         compiled = re.compile(pattern, re.IGNORECASE)
-    except re.error as exc:
-        return f"pattern does not compile: {exc}"
+    except re.error:
+        # The reason reaches the dashboard, so it carries no exception text.
+        return "pattern does not compile"
     if compiled.search(""):
         return "pattern matches the empty string"
     rule = Rule("proposal", SHORT_TYPES[attack_type], pattern, "a proposed pattern")
@@ -228,8 +229,8 @@ def preview(store, proposal: dict, benign: list = None, limit: int = PREVIEW_ROW
         raise ValueError(f"unknown attack type {proposal['attack_type']!r}")
     try:
         rules = [Rule("preview", attack_type, proposal["pattern"], "a proposed pattern")]
-    except re.error as exc:
-        raise ValueError(f"pattern does not compile: {exc}") from None
+    except re.error:
+        raise ValueError("pattern does not compile") from None
     benign = benign_payloads() if benign is None else benign
     matches = not_blocked = 0
     samples = []
