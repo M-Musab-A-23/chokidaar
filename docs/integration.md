@@ -109,7 +109,7 @@ CREATE TABLE requests (
     path      TEXT NOT NULL,          -- raw, URL-encoded
     query     TEXT NOT NULL DEFAULT '',
     body_hash TEXT NOT NULL,          -- SHA-256 of the full body; the body is never stored
-    decision  TEXT NOT NULL CHECK (decision IN ('allow', 'block', 'flagged')),
+    decision  TEXT NOT NULL CHECK (decision IN ('allow', 'block', 'flagged', 'rate_limited')),
     rule_id   TEXT,                   -- rule that decided; NULL when the classifier decided
     ml_score  REAL,                   -- 1.0 for rule hits; NULL if the classifier failed
     reason    TEXT NOT NULL DEFAULT ''
@@ -121,11 +121,12 @@ CREATE TABLE rule_proposals (
     attack_type TEXT NOT NULL,        -- sqli, xss, traversal, cmdi
     rationale   TEXT NOT NULL DEFAULT '',
     status      TEXT NOT NULL DEFAULT 'pending'
-                CHECK (status IN ('pending', 'approved', 'rejected'))
+                CHECK (status IN ('pending', 'approved', 'rejected')),
+    created_at  TEXT                  -- NULL for proposals from an earlier version
 );
 ```
 
-All access goes through `LogStore` (`add_request`, `recent`, `counts`, `top_blocked_ips`, `hourly`, `blocked_and_flagged`, `add_proposal`, `proposals`, `approve`, `reject`). Add new queries there, not in the dashboard. Writes from the proxy never raise: a broken log must not break a request.
+All access goes through `LogStore` (`add_request`, `recent`, `counts`, `top_blocked_ips`, `hourly`, `blocked_and_flagged`, `risk`, `add_proposal`, `proposals`, `approve`, `reject`, `reset`). Add new queries there, not in the dashboard. Writes from the proxy never raise: a broken log must not break a request.
 
 ### 4.5 Dashboard API (`dashboard/app.py`, port 8081)
 
@@ -133,12 +134,14 @@ Every `/api` route needs `Authorization: Bearer <ADMIN_TOKEN>`. The app refuses 
 
 | Route | Returns |
 | --- | --- |
-| `GET /api/summary` | `{counts: {allow, block, flagged}, total, blocked_share}` |
+| `GET /api/summary` | `{counts: {allow, block, flagged, rate_limited}, total, blocked_share}` |
 | `GET /api/requests?limit=&decision=&ip=` | Newest requests first (rows of the `requests` table); `limit` 1-500, default 50 |
 | `GET /api/top-ips?limit=` | `[{ip, blocks}]` |
 | `GET /api/timeline` | 24 entries `{hour, requests, blocks}`, UTC, oldest first |
 | `GET /api/suggestions?status=` | Rows of `rule_proposals` |
-| `POST /api/suggestions/{id}/approve` and `/reject` | The updated proposal; `404` for an unknown id |
+| `POST /api/suggestions/{id}/approve`, `/reject` and `/reset` | The updated proposal; `404` for an unknown id |
+
+Search, paging, CSV, risk, rules, config, preview and suggestion-run routes are listed in `dashboard/README.md`.
 
 Approved rules are loaded by the proxy at startup, with ids `custom-<id>`.
 
@@ -152,7 +155,7 @@ Each request also produces one JSON line on the `chokidaar.decisions` logger:
  "reason": "This request was blocked because ...", "rule": "sqli-tautology"}
 ```
 
-`action` is `allowed`, `blocked`, `flagged` or `error`.
+`action` is `allowed`, `blocked`, `flagged`, `limited` or `error`.
 
 ### 4.7 Configuration and ports
 
@@ -195,29 +198,20 @@ Ordered by value. Each item names the files involved and what "done" means.
    - Add `tests/attacks/test_live.py` that sends every payload through the running proxy, skipped unless `CHOKIDAAR_LIVE_URL` is set.
    - Done when: every malicious payload gets `403`, every benign one gets the app's own status, and a short results table is printed.
 
-3. **Risk score per IP and per endpoint** (planned for the dashboard, not built).
-   - `LogStore`: `ip_risk(limit)` and `endpoint_risk(limit)` returning requests, blocks, flagged, mean `ml_score` and a 0-100 risk score (for example blocked and flagged share weighted by recency).
-   - Dashboard: `GET /api/risk/ips`, `GET /api/risk/endpoints`, and two tables on the page.
-   - Done when: tests cover the scoring and the endpoints, and values are rendered as text.
+3. **Risk score per IP and per endpoint.** Done: `LogStore.risk`, `/api/risk/*`, the Risk page.
 
-4. **Approve rules without a restart.** Approved rules load only at proxy startup.
-   - Option: the proxy re-reads approved rules every N seconds, or on a signal file written by the dashboard after an approval.
-   - Done when: an approved rule blocks a matching request without restarting the proxy, with a test.
+4. **Approve rules without a restart.** Done: the proxy reloads approved rules every `RULE_RELOAD_SECONDS`.
 
-5. **Dashboard usability.**
-   - Pagination for recent requests, and a search on path and query.
-   - CSV export of filtered requests (`GET /api/requests.csv`).
-   - A button that runs the rule suggestion job (`proxy.suggest.run`) with `--dry-run` preview, shown only if a model server is configured.
+5. **Dashboard usability.** Done: paging, search, CSV export, rule preview and the suggestion job.
 
-6. **Proxy hardening.**
-   - Rate limiting per IP (for example N requests per minute, `429` above it), logged as a new decision type. This needs a schema change: add the new value to the `decision` check in `proxy/logstore.py` and handle it on the dashboard.
+6. **Proxy hardening.** Rate limiting is done (`RATE_LIMIT_PER_MINUTE`). Still open:
    - Optional trusted proxies: `TRUSTED_PROXIES` env var listing addresses whose `X-Forwarded-For` may be used for the logged IP.
    - WebSocket pass-through (currently not proxied).
    - Streaming large request and response bodies instead of buffering them in memory.
 
 7. **TLS in Compose.** Add an optional Caddy or nginx service in front of the proxy and dashboard, with a self-signed certificate for local use, and document it in `README.md`.
 
-8. **Demo script.** `docs/demo.md`: start the stack, send a normal request, an SQL injection, an XSS and a path traversal, open the dashboard, run `python -m proxy.suggest`, approve a suggestion, restart, show the new rule blocking.
+8. **Demo script.** `docs/demo.md`: start the stack, send a normal request, an SQL injection, an XSS and a path traversal, open the dashboard, run `python -m proxy.suggest`, approve a suggestion, show the new rule blocking.
 
 Coordinate with the detection track before:
 - changing the `predict()` input or output, `top_features` shapes, or `CHOKIDAAR_THRESHOLD`;

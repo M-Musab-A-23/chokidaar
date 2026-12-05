@@ -49,7 +49,7 @@ If the application cannot be reached the proxy answers `502`, or `504` on a time
 - **Inbound requests only.** Responses are not inspected.
 - **No raw bodies in the log.** Only a SHA-256 hash is stored, so the log cannot leak submitted passwords or personal data.
 - **Plain-text refusals.** The block reason quotes part of the request, so it is sent as `text/plain` with `nosniff` and can never be rendered as HTML.
-- **Human approval for new rules.** The language model only proposes. A rule takes effect after an admin approves it and the proxy restarts.
+- **Human approval for new rules.** The language model only proposes. A rule takes effect only after an admin approves it; a running proxy picks it up within a few seconds.
 - **No client IP header trust.** The logged IP is the address of the connection; `X-Forwarded-For` can be forged.
 - **Small, local model.** Logistic regression takes about 1 ms per request and needs no GPU, so the proxy ships as one container or one executable.
 
