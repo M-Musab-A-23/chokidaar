@@ -141,20 +141,30 @@ class LogStore:
         finally:
             conn.close()
 
-    def add_request(self, *, method: str, path: str, query: str, body: bytes,
-                    decision: str, ip: str = None, rule_id: str = None,
-                    ml_score: float = None, reason: str = "", ts: str = None) -> int:
+    def add_request(self, *, method: str, path: str, query: str, decision: str,
+                    body: bytes = None, digest: str = None, ip: str = None,
+                    rule_id: str = None, ml_score: float = None, reason: str = "",
+                    ts: str = None) -> int:
         """Store one request and return its id. `body` is hashed here and the
-        raw bytes go nowhere else."""
+        raw bytes go nowhere else. A caller that never holds the whole body
+        passes `digest` instead: its SHA-256, or "" until it is known."""
         if decision not in DECISIONS:
             raise ValueError(f"decision must be one of {', '.join(DECISIONS)}, got {decision!r}")
-        row = (ts or _now(), ip, method, path, query, body_hash(body),
+        if digest is None:
+            digest = body_hash(body or b"")
+        row = (ts or _now(), ip, method, path, query, digest,
                decision, rule_id, ml_score, reason)
         with self.connect() as conn:
             cursor = conn.execute(
                 "INSERT INTO requests (ts, ip, method, path, query, body_hash, decision,"
                 " rule_id, ml_score, reason) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", row)
             return cursor.lastrowid
+
+    def set_body_hash(self, request_id: int, digest: str) -> None:
+        """Fill in the hash of a body that was still arriving when the request
+        was stored."""
+        with self.connect() as conn:
+            conn.execute("UPDATE requests SET body_hash = ? WHERE id = ?", (digest, request_id))
 
     def recent(self, limit: int = 50, decision: str = None, ip: str = None,
                search: str = None, before_id: int = None) -> list:
