@@ -39,7 +39,7 @@ flowchart LR
 3. If no rule matches, the classifier scores the request. A score of 0.5 or more is malicious.
 4. In `block` mode a malicious request gets `403` and a text/plain explanation, and never reaches the application. In `monitor` mode everything is forwarded and the decision is recorded as `flagged`.
 5. The decision is written to the request log. A logging failure never fails the request.
-6. Allowed requests are forwarded unchanged, apart from hop-by-hop headers and `Host`. The application's status, headers and body come back as they are.
+6. Allowed requests are forwarded unchanged, apart from hop-by-hop headers and `Host`. The application's status, headers and body come back as they are. Bodies larger than the inspected part are streamed in both directions rather than held in memory.
 
 If the application cannot be reached the proxy answers `502`, or `504` on a timeout. If the classifier fails, block mode answers `503` and monitor mode forwards the request.
 

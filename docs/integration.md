@@ -204,9 +204,8 @@ Ordered by value. Each item names the files involved and what "done" means.
 
 5. **Dashboard usability.** Done: paging, search, CSV export, rule preview and the suggestion job.
 
-6. **Proxy hardening.** Rate limiting (`RATE_LIMIT_PER_MINUTE`) and trusted proxies (`TRUSTED_PROXIES`) are done. Still open:
+6. **Proxy hardening.** Rate limiting (`RATE_LIMIT_PER_MINUTE`) and trusted proxies (`TRUSTED_PROXIES`) and streaming of large bodies are done. Still open:
    - WebSocket pass-through (currently not proxied).
-   - Streaming large request and response bodies instead of buffering them in memory.
 
 7. **TLS in Compose.** Done: `docker-compose.tls.yml` and `Caddyfile` (see `README.md`).
 

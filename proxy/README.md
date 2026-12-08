@@ -31,7 +31,7 @@ UPSTREAM_URL=http://127.0.0.1:8000 MODE=block \
 
 If the app cannot be reached the proxy answers `502` (`504` on timeout). If the classifier itself fails, monitor mode still forwards the request and block mode answers `503`.
 
-Bodies are buffered in memory on the way in and out, so very large uploads and downloads use proportional memory. WebSockets are not proxied yet.
+Bodies are passed through as they arrive, in both directions, so memory use does not grow with their size. Only the inspected first 64 KiB of a request body is held. A response without a `Content-Length` is sent on chunked. WebSockets are not proxied yet.
 
 ## Rules
 
@@ -46,7 +46,7 @@ Each rule in `proxy.rules.RULES` has an `id`, an `attack_type`, a case-insensiti
 | `id`, `ts` | Row id and UTC time (ISO 8601). |
 | `ip` | The client address of the connection. `X-Forwarded-For` is not trusted. |
 | `method`, `path`, `query` | As received; path and query stay URL-encoded. |
-| `body_hash` | SHA-256 of the full body. The body itself is never stored. |
+| `body_hash` | SHA-256 of the full body. The body itself is never stored. For a body over 64 KiB it is filled in once the body has all gone through, and stays empty if the visitor stops sending. |
 | `decision` | `allow`, `block`, `flagged` (malicious or over the rate limit, but let through in monitor mode) or `rate_limited` (refused with `429`). A request the classifier could not check is stored as what happened to it: `block` in block mode, `allow` in monitor mode, with no `ml_score`. |
 | `rule_id` | The rule that matched; empty when the classifier decided. |
 | `ml_score`, `reason` | Classifier score and the plain-language reason. |
