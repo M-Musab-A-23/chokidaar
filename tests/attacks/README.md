@@ -9,6 +9,7 @@
 | Variable | Meaning |
 | --- | --- |
 | `CHOKIDAAR_LIVE_URL` | The proxy, e.g. `http://127.0.0.1:8080`. The tests are skipped without it. |
+| `CHOKIDAAR_LIVE_CA` | For an `https://` proxy with a local certificate authority: the path of its root certificate. |
 | `CHOKIDAAR_LIVE_UPSTREAM` | Optional: the protected app itself. A normal request must then get the same status through the proxy as from the app. |
 
 ```powershell
