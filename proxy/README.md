@@ -31,7 +31,7 @@ UPSTREAM_URL=http://127.0.0.1:8000 MODE=block \
 
 If the app cannot be reached the proxy answers `502` (`504` on timeout). If the classifier itself fails, monitor mode still forwards the request and block mode answers `503`.
 
-Bodies are passed through as they arrive, in both directions, so memory use does not grow with their size. Only the inspected first 64 KiB of a request body is held. A response without a `Content-Length` is sent on chunked. WebSockets are not proxied yet.
+Bodies are passed through as they arrive, in both directions, so memory use does not grow with their size. Only the inspected first 64 KiB of a request body is held. A response without a `Content-Length` is sent on chunked. A WebSocket handshake is checked and logged like any other request (a refused one gets the same `403` or `429`), then messages are relayed both ways. The messages themselves are not inspected.
 
 ## Rules
 
