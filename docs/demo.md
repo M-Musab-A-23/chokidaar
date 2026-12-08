@@ -99,14 +99,14 @@ Expected: `403`, with no restart.
 
 ### With a real model (optional)
 
-If an [Ollama](https://ollama.com) server runs on the host with a model downloaded, suggestions can come from it instead. Start the stack with its address, then use **Preview run** or **Run and save** on the Rules page, or:
+If an [Ollama](https://ollama.com) server runs on the host with a model downloaded, suggestions can come from it instead. Start the stack with its address, then use **Preview run** or **Run and save** on the Rules page, or the command below. The default model is `llama3.1`; `llama3.2` is less than half the size and has been tried. On Linux and WSL, Ollama must listen beyond `127.0.0.1` (`OLLAMA_HOST=0.0.0.0`) for the containers to reach it.
 
 ```sh
-SUGGEST_URL=http://host.docker.internal:11434 docker compose up -d
+SUGGEST_URL=http://host.docker.internal:11434 SUGGEST_MODEL=llama3.2 docker compose up -d
 docker compose exec dashboard python -m proxy.suggest --dry-run
 ```
 
-What a model proposes differs from run to run, and proposals that match clean samples are rejected automatically. Try this beforehand.
+What a model proposes differs from run to run, and proposals that match clean samples are rejected automatically. A run usually takes 30 to 80 seconds on a laptop without a graphics card; now and then one passes the two-minute limit and fails, and running it again helps. Small models write weak patterns: in tries with `llama3.2`, several of those that passed the checks were too broad or matched nothing useful. Show **Preview run**, and approve the hand-written proposal above, not one of the model's. Try this beforehand.
 
 ## 6. Rate limiting (optional)
 

@@ -208,7 +208,7 @@ Ordered by value. Each item names the files involved and what "done" means.
 
 7. **TLS in Compose.** Done: `docker-compose.tls.yml` and `Caddyfile` (see `README.md`).
 
-8. **Demo script.** Done: `docs/demo.md`. Its suggestion step adds a proposal by hand; running it with a real language model has not been tried.
+8. **Demo script.** Done: `docs/demo.md`. Its suggestion step adds a proposal by hand. The job has been run with a real model (`llama3.2` on Ollama): it works, but the small model's patterns need review before approval.
 
 Coordinate with the detection track before:
 - changing the `predict()` input or output, `top_features` shapes, or `CHOKIDAAR_THRESHOLD`;
