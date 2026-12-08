@@ -3,7 +3,7 @@ import json
 import httpx
 import pytest
 
-from proxy.suggest import DEFAULT_MODEL, DEFAULT_URL, FakeClient, OllamaClient, SuggestError
+from proxy.suggest import ANSWER_FORMAT, DEFAULT_MODEL, DEFAULT_URL, FakeClient, OllamaClient, SuggestError
 
 
 def _ollama(handler, **kwargs):
@@ -27,7 +27,8 @@ def test_ollama_posts_the_prompt_and_returns_the_response():
 
     assert _ollama(handler, model="m").complete("hello") == "[]"
     assert seen == [("POST", "http://localhost:11434/api/generate",
-                     {"model": "m", "prompt": "hello", "stream": False})]
+                     {"model": "m", "prompt": "hello", "stream": False,
+                      "format": ANSWER_FORMAT})]
 
 
 @pytest.mark.parametrize("response", [
@@ -126,6 +127,13 @@ def test_parse_proposals_rejects_anything_else(answer):
 
 
 from proxy.suggest import ATTACK_TYPES, benign_payloads, validate  # noqa: E402
+
+
+def test_the_requested_answer_shape_allows_only_known_attack_types():
+    item = ANSWER_FORMAT["items"]
+    assert item["properties"]["attack_type"]["enum"] == list(ATTACK_TYPES)
+    assert set(item["required"]) == {"pattern", "attack_type", "rationale"}
+    assert ANSWER_FORMAT["maxItems"] == 8
 
 BENIGN = benign_payloads()
 

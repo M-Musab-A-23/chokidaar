@@ -33,6 +33,22 @@ REQUEST_DEFAULTS = {"method": "GET", "path": "/", "query": "", "headers": {}, "b
 MAX_GROUPS = 20
 EXAMPLES_PER_GROUP = 3
 MAX_EXAMPLE = 200
+# The shape Ollama is made to answer in. Without it small models often send
+# something that is not JSON, such as Python r"..." strings.
+ANSWER_FORMAT = {
+    "type": "array",
+    # Stops a model that keeps adding items until the request times out.
+    "maxItems": 8,
+    "items": {
+        "type": "object",
+        "properties": {
+            "pattern": {"type": "string"},
+            "attack_type": {"type": "string", "enum": list(ATTACK_TYPES)},
+            "rationale": {"type": "string"},
+        },
+        "required": ["pattern", "attack_type", "rationale"],
+    },
+}
 
 
 class SuggestError(Exception):
@@ -55,7 +71,8 @@ class OllamaClient:
         self._transport = transport
 
     def complete(self, prompt: str) -> str:
-        payload = {"model": self.model, "prompt": prompt, "stream": False}
+        payload = {"model": self.model, "prompt": prompt, "stream": False,
+                   "format": ANSWER_FORMAT}
         try:
             with httpx.Client(transport=self._transport, timeout=MODEL_TIMEOUT) as client:
                 response = client.post(f"{self.url}/api/generate", json=payload)
