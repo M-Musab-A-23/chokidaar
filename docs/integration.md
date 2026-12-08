@@ -195,8 +195,8 @@ Ordered by value. Each item names the files involved and what "done" means.
 1. **Verify Docker end to end.** Done (Docker Engine in WSL): Juice Shop loads through the proxy, an SQL injection gets `403`, the dashboard shows the block, and a rule approved in the dashboard takes effect in the running proxy. CI builds the image on pull requests.
 
 2. **Live attack tests against Juice Shop.** `tests/attacks/test_live.py` sends every payload through the running proxy, skipped unless `CHOKIDAAR_LIVE_URL` is set (see `tests/attacks/README.md`).
-   - Run against Juice Shop: all 54 attacks are blocked, and 40 of the 49 normal payloads get the app's own status.
-   - The detection track has since fixed the classifier side: in-process, no normal payload is blocked and every attack is (`tests/test_ml_samples.py`). Re-run the live tests to confirm 49 of 49 through the proxy.
+   - Run against Juice Shop after the detection track's false positive fix (rebuilt image): all 54 attacks are blocked and all 49 normal payloads get the app's own status.
+   - The rebuilt `dist\chokidaar.exe`, copied alone into an empty folder, gives the same 54 and 49.
 
 3. **Risk score per IP and per endpoint.** Done: `LogStore.risk`, `/api/risk/*`, the Risk page.
 
