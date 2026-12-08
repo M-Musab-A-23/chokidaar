@@ -1,7 +1,8 @@
 """The reverse proxy: every request is checked by the signature rules and, if no
 rule matches, by the classifier, then either refused with a plain-language reason (MODE=block) or forwarded to UPSTREAM_URL,
 whose response is passed back unchanged. MODE=monitor forwards everything and
-only records what it would have done.
+only records what it would have done. Bodies are passed through as they arrive;
+only the inspected beginning of a request body is held.
 
 Run with: uvicorn proxy.app:create_app --factory --no-proxy-headers
 (without that flag uvicorn itself believes X-Forwarded-For from this machine).
@@ -12,15 +13,17 @@ from contextlib import asynccontextmanager, suppress
 
 import httpx
 from fastapi import FastAPI, Request, Response
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import PlainTextResponse, StreamingResponse
 from starlette.concurrency import run_in_threadpool
+from starlette.requests import ClientDisconnect
 from starlette.routing import request_response
 
 from ml import predict as ml_predict
+from proxy.body import Body
 from proxy.clientip import client_address
 from proxy.config import Settings, from_env
 from proxy.decisions import Decision, ensure_visible, record
-from proxy.extract import to_ml_request
+from proxy.extract import MAX_INSPECTED_BODY, to_ml_request
 from proxy.logstore import LogStore
 from proxy.ratelimit import RateLimiter
 from proxy.reason import explain
@@ -61,39 +64,48 @@ def _raw_path(request: Request) -> bytes:
     return raw.split(b"?", 1)[0]
 
 
+class _Relay(StreamingResponse):
+    """The upstream response, passed on as it arrives."""
+
+    def __init__(self, upstream_response: httpx.Response):
+        # Raw bytes, so compressed bodies stay compressed and match their headers.
+        super().__init__(upstream_response.aiter_raw(),
+                         status_code=upstream_response.status_code)
+        raw = upstream_response.headers.raw
+        self.raw_headers = _without(raw, _hop_by_hop(raw))
+        self._upstream = upstream_response
+
+    async def __call__(self, scope, receive, send) -> None:
+        # However this ends, including the visitor going away, the upstream
+        # connection is released.
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            await self._upstream.aclose()
+
+
 async def _forward(client: httpx.AsyncClient, upstream: str, request: Request,
-                   body: bytes) -> Response:
+                   body: Body) -> Response:
     url = upstream + _raw_path(request).decode("latin-1")
     query = request.scope.get("query_string", b"")
     if query:
         url += "?" + query.decode("latin-1")
-    headers = _without(request.headers.raw, _hop_by_hop(request.headers.raw) | {"host", "content-length"})
-    upstream_request = client.build_request(request.method, url, headers=headers, content=body)
+    drop = _hop_by_hop(request.headers.raw) | {"host"}
+    # A body that is all here is sent with its own length. One still arriving
+    # keeps the declared length, unless it came chunked, which outranks it.
+    if body.complete or "transfer-encoding" in request.headers:
+        drop.add("content-length")
+    headers = _without(request.headers.raw, drop)
+    upstream_request = client.build_request(
+        request.method, url, headers=headers,
+        content=body.head if body.complete else body.chunks())
     try:
         upstream_response = await client.send(upstream_request, stream=True)
     except httpx.TimeoutException:
         return PlainTextResponse("The protected site took too long to respond.", status_code=504)
     except httpx.TransportError:
         return PlainTextResponse("The protected site could not be reached.", status_code=502)
-    try:
-        # Raw bytes, so compressed bodies stay compressed and match their headers.
-        content = b"".join([chunk async for chunk in upstream_response.aiter_raw()])
-    finally:
-        await upstream_response.aclose()
-    return _pass_through(upstream_response, content, request.method)
-
-
-def _pass_through(upstream_response: httpx.Response, content: bytes, method: str) -> Response:
-    raw = upstream_response.headers.raw
-    headers = _without(raw, _hop_by_hop(raw))
-    status = upstream_response.status_code
-    has_length = any(k.lower() == b"content-length" for k, _ in headers)
-    if not has_length and method != "HEAD" and status >= 200 and status not in (204, 304):
-        # The body arrived chunked and is now buffered, so its length is known.
-        headers.append((b"content-length", str(len(content)).encode()))
-    response = Response(content=content, status_code=status)
-    response.raw_headers = headers
-    return response
+    return _Relay(upstream_response)
 
 
 def _blocked(reason: str) -> Response:
@@ -139,18 +151,18 @@ def _check(predictor, settings: Settings, ml_request: dict, rules: list = None):
     return Decision(**base, action="flagged", label=label, score=score, reason=reason), None
 
 
-async def _store(store: LogStore, decision: Decision, address: str, body: bytes,
-                 refused: bool) -> None:
-    """Write the request to the log store. Never raises: a broken log must not
-    turn into a broken request."""
+async def _store(store: LogStore, decision: Decision, address: str, digest: str,
+                 refused: bool):
+    """Write the request to the log store and return the row's id, or None.
+    Never raises: a broken log must not turn into a broken request."""
     if decision.action == "error":
         stored = "block" if refused else "allow"
     else:
         stored = STORED_DECISION[decision.action]
     try:
-        await run_in_threadpool(
+        return await run_in_threadpool(
             store.add_request, method=decision.method, path=decision.path,
-            query=decision.query, body=body, decision=stored,
+            query=decision.query, digest=digest, decision=stored,
             ip=address or None,
             rule_id=decision.rule or None,
             ml_score=None if decision.action == "error" else decision.score,
@@ -159,6 +171,20 @@ async def _store(store: LogStore, decision: Decision, address: str, body: bytes,
     except Exception:
         logger.exception("could not write %s %s to the request log",
                          decision.method, decision.path)
+        return None
+
+
+async def _finish_hash(store: LogStore, row: int, body: Body) -> None:
+    """Read what the upstream did not take and store the hash. A visitor who
+    stops sending leaves it empty. Never raises."""
+    try:
+        await body.drain()
+        if row is not None:
+            await run_in_threadpool(store.set_body_hash, row, body.sha256())
+    except ClientDisconnect:
+        pass
+    except Exception:
+        logger.exception("could not store the body hash of request %s", row)
 
 
 def _over_limit(settings: Settings, ml_request: dict):
@@ -243,10 +269,11 @@ def create_app(settings: Settings = None, transport: httpx.AsyncBaseTransport = 
     app.state.settings = settings
 
     async def proxy(request: Request) -> Response:
-        body = await request.body()
+        body = Body(request.stream())
+        await body.read_head(MAX_INSPECTED_BODY)
         ml_request = to_ml_request(request.method, _raw_path(request),
                                    request.scope.get("query_string", b""),
-                                   request.headers.raw, body)
+                                   request.headers.raw, body.head)
         address = client_address(request.client.host if request.client else "",
                                  request.headers.getlist("x-forwarded-for"),
                                  settings.trusted_proxies)
@@ -258,10 +285,22 @@ def create_app(settings: Settings = None, transport: httpx.AsyncBaseTransport = 
                 _check, predictor or ml_predict.predict, settings, ml_request, rules.current
             )
         recorder(decision)
-        await _store(store, decision, address, body, refused=refusal is not None)
+        if refusal is not None:
+            # A refused body is read to the end so the log has its hash.
+            with suppress(ClientDisconnect):
+                await body.drain()
+        row = await _store(store, decision, address, body.sha256(), refused=refusal is not None)
         if refusal is not None:
             return refusal
-        return await _forward(client, settings.upstream_url, request, body)
+        # Stored before forwarding, so a long upload is in the log while it runs.
+        pending = not body.complete
+        try:
+            response = await _forward(client, settings.upstream_url, request, body)
+        except ClientDisconnect:
+            return Response(status_code=400)
+        if pending:
+            await _finish_hash(store, row, body)
+        return response
 
     # Mounted as a plain ASGI app so it receives every path and every HTTP method
     # (a normal route would answer 405 to methods it does not list, e.g. PROPFIND).
