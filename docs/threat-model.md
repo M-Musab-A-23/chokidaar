@@ -21,7 +21,7 @@ Anyone who can send HTTP requests to the proxy: an anonymous visitor, an automat
 ## Out of scope
 
 - Responses from the application are not inspected.
-- HTTPS is not terminated here. Put a TLS terminator in front, or use plain HTTP on a trusted network.
+- The proxy itself speaks plain HTTP. `docker-compose.tls.yml` puts Caddy in front of it with a certificate for local use; a public site needs a real certificate.
 - WebSockets are not proxied.
 - Only the first 64 KiB of a request body is inspected; the full body is still forwarded.
 - Logic flaws, broken access control, stolen credentials and denial of service by volume.
@@ -38,7 +38,7 @@ Anyone who can send HTTP requests to the proxy: an anonymous visitor, an automat
 | Block reason used to attack the client (reflected content) | Low | Medium | Refusals are `text/plain` with `nosniff` | Low |
 | Log injection or stored XSS through the dashboard | Medium | High | Log values are always inserted as text; strict Content-Security-Policy; no inline script | Low |
 | Forged `X-Forwarded-For` to hide the source or dodge the rate limit | Medium | Medium | The header is ignored unless the connection comes from a listed `TRUSTED_PROXIES` address; uvicorn's own handling of it is off | A proxy listed too widely lets anyone behind that range forge it |
-| Admin dashboard exposed or guessed | Medium | High | Required `ADMIN_TOKEN`, no start without it, bound to localhost in Compose | Plain HTTP; use TLS before exposing it |
+| Admin dashboard exposed or guessed | Medium | High | Required `ADMIN_TOKEN`, no start without it, bound to localhost in Compose | Plain HTTP by default; use TLS with a real certificate before exposing it |
 | Poisoned rule suggestion (a model proposes a harmful rule) | Low | Medium | Every proposal is validated (compiles, known type, never matches the benign samples) and needs human approval | Admin error |
 | Classifier or proxy failure | Low | High | Block mode fails closed with `503`; monitor mode fails open | Choice of fail closed or open is per mode |
 | Proxy bypassed by reaching the application directly | Medium | High | In Compose the application is not published to the host; only the proxy is | Depends on the operator's network setup |

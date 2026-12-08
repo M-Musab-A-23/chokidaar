@@ -70,6 +70,26 @@ in front of Chokidaar, list its address in `TRUSTED_PROXIES` so visitors are tol
 apart (see `proxy/README.md`). The request log is kept at
 `/data/chokidaar.db` on the `chokidaar-data` volume.
 
+### HTTPS
+
+`docker-compose.tls.yml` adds Caddy in front of both services, with a
+certificate from Caddy's own local authority:
+
+```sh
+ADMIN_TOKEN=... docker compose -f docker-compose.yml -f docker-compose.tls.yml up --build
+```
+
+The proxy is then at https://localhost:8443 and the dashboard at
+https://localhost:8444, both on this machine only. The browser warns about the
+certificate until its root is trusted; to copy the root out of the container:
+
+```sh
+docker compose -f docker-compose.yml -f docker-compose.tls.yml cp tls:/data/caddy/pki/authorities/local/root.crt logs/caddy-root.crt
+```
+
+The proxy trusts Caddy, and only Caddy, to say which address a visitor has. The
+plain ports 8080 and 8081 stay open as before.
+
 To run the rule suggestion job against the stack's log, with Ollama running on
 the host:
 
