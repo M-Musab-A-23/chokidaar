@@ -208,7 +208,7 @@ Ordered by value. Each item names the files involved and what "done" means.
    - WebSocket pass-through (currently not proxied).
    - Streaming large request and response bodies instead of buffering them in memory.
 
-7. **TLS in Compose.** Add an optional Caddy or nginx service in front of the proxy and dashboard, with a self-signed certificate for local use, and document it in `README.md`.
+7. **TLS in Compose.** Done: `docker-compose.tls.yml` and `Caddyfile` (see `README.md`).
 
 8. **Demo script.** Done: `docs/demo.md`. Its suggestion step adds a proposal by hand; running it with a real language model has not been tried.
 
