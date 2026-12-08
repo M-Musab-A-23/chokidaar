@@ -22,7 +22,7 @@ Anyone who can send HTTP requests to the proxy: an anonymous visitor, an automat
 
 - Responses from the application are not inspected.
 - The proxy itself speaks plain HTTP. `docker-compose.tls.yml` puts Caddy in front of it with a certificate for local use; a public site needs a real certificate.
-- WebSockets are not proxied.
+- Only the handshake of a WebSocket is inspected. The messages sent over it afterwards are relayed unchecked, so an application that takes input that way must validate it itself.
 - Only the first 64 KiB of a request body is inspected; the full body is still forwarded.
 - Logic flaws, broken access control, stolen credentials and denial of service by volume.
 - Attacks that need no malicious-looking request, such as abusing a legitimate but weak feature.
