@@ -3,6 +3,8 @@
 http.client is used on purpose: a friendlier client would tidy `../` out of a
 path or cut it at `#`, and the proxy would then never see the attack."""
 import http.client
+import os
+import ssl
 from urllib.parse import quote, urlsplit
 
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
@@ -17,12 +19,23 @@ CLIENT_HEADERS = {"user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Apple
 
 
 def local_address(url: str) -> tuple:
-    """(host, port) of an http:// URL on this machine. Attack payloads are never
-    sent anywhere else."""
+    """(host, port) of an http:// or https:// URL on this machine. Attack
+    payloads are never sent anywhere else."""
     parts = urlsplit(url)
-    if parts.scheme != "http" or parts.hostname not in LOCAL_HOSTS:
-        raise ValueError(f"live tests only send to http:// on this machine, not {url!r}")
-    return parts.hostname, parts.port or 80
+    if parts.scheme not in ("http", "https") or parts.hostname not in LOCAL_HOSTS:
+        raise ValueError(f"live tests only send to this machine, not {url!r}")
+    return parts.hostname, parts.port or (443 if parts.scheme == "https" else 80)
+
+
+def _connection(url: str, timeout: float) -> http.client.HTTPConnection:
+    host, port = local_address(url)
+    if urlsplit(url).scheme == "http":
+        return http.client.HTTPConnection(host, port, timeout=timeout)
+    # The certificate is still checked. CHOKIDAAR_LIVE_CA names the root of a
+    # local certificate authority, such as the one Caddy makes.
+    context = ssl.create_default_context(cafile=os.environ.get("CHOKIDAAR_LIVE_CA") or None)
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
+    return http.client.HTTPSConnection(host, port, timeout=timeout, context=context)
 
 
 def target(payload: dict) -> str:
@@ -33,11 +46,10 @@ def target(payload: dict) -> str:
 
 def send(url: str, payload: dict, timeout: float = 30.0) -> tuple:
     """Returns (status, headers with lower-case names, body)."""
-    host, port = local_address(url)
     headers = dict(CLIENT_HEADERS)
     headers.update({k.lower(): v for k, v in payload.get("headers", {}).items()})
     body = payload.get("body", "").encode("utf-8")
-    connection = http.client.HTTPConnection(host, port, timeout=timeout)
+    connection = _connection(url, timeout)
     try:
         connection.putrequest(payload.get("method", "GET"), target(payload),
                               skip_host="host" in headers, skip_accept_encoding=True)

@@ -61,10 +61,15 @@ def test_method_headers_and_body_are_sent():
 
 
 @pytest.mark.parametrize("url", ["http://example.com", "http://192.168.1.5:8080",
-                                 "https://localhost:8443", "localhost:8080"])
+                                 "https://example.com", "ftp://127.0.0.1", "localhost:8080"])
 def test_payloads_are_only_sent_to_this_machine(url):
     with pytest.raises(ValueError):
         local_address(url)
+
+
+def test_https_on_this_machine_is_allowed():
+    assert local_address("https://127.0.0.1:8443") == ("127.0.0.1", 8443)
+    assert local_address("https://localhost") == ("localhost", 443)
 
 
 def test_a_403_of_the_app_is_not_counted_as_a_block():
