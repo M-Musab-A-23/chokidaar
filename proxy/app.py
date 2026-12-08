@@ -2,7 +2,8 @@
 rule matches, by the classifier, then either refused with a plain-language reason (MODE=block) or forwarded to UPSTREAM_URL,
 whose response is passed back unchanged. MODE=monitor forwards everything and
 only records what it would have done. Bodies are passed through as they arrive;
-only the inspected beginning of a request body is held.
+only the inspected beginning of a request body is held. A WebSocket handshake
+is checked the same way and then relayed (proxy/websocket.py).
 
 Run with: uvicorn proxy.app:create_app --factory --no-proxy-headers
 (without that flag uvicorn itself believes X-Forwarded-For from this machine).
@@ -17,6 +18,7 @@ from fastapi.responses import PlainTextResponse, StreamingResponse
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import ClientDisconnect
 from starlette.routing import request_response
+from starlette.websockets import WebSocket
 
 from ml import predict as ml_predict
 from proxy.body import Body
@@ -24,10 +26,11 @@ from proxy.clientip import client_address
 from proxy.config import Settings, from_env
 from proxy.decisions import Decision, ensure_visible, record
 from proxy.extract import MAX_INSPECTED_BODY, to_ml_request
-from proxy.logstore import LogStore
+from proxy.logstore import LogStore, body_hash
 from proxy.ratelimit import RateLimiter
 from proxy.reason import explain
 from proxy.rules import RULES, first_match, rules_from
+from proxy.websocket import refuse, relay, upstream_address
 
 logger = logging.getLogger("chokidaar.proxy")
 
@@ -268,22 +271,26 @@ def create_app(settings: Settings = None, transport: httpx.AsyncBaseTransport = 
     app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     app.state.settings = settings
 
+    async def inspect(connection, ml_request: dict) -> tuple:
+        """(client address, decision, response to send instead of forwarding)."""
+        address = client_address(connection.client.host if connection.client else "",
+                                 connection.headers.getlist("x-forwarded-for"),
+                                 settings.trusted_proxies)
+        if limiter is not None and not limiter.allow(address):
+            return (address, *_over_limit(settings, ml_request))
+        # Rules and classifier are CPU-bound and synchronous; keep them off the event loop.
+        decision, refusal = await run_in_threadpool(
+            _check, predictor or ml_predict.predict, settings, ml_request, rules.current
+        )
+        return address, decision, refusal
+
     async def proxy(request: Request) -> Response:
         body = Body(request.stream())
         await body.read_head(MAX_INSPECTED_BODY)
         ml_request = to_ml_request(request.method, _raw_path(request),
                                    request.scope.get("query_string", b""),
                                    request.headers.raw, body.head)
-        address = client_address(request.client.host if request.client else "",
-                                 request.headers.getlist("x-forwarded-for"),
-                                 settings.trusted_proxies)
-        if limiter is not None and not limiter.allow(address):
-            decision, refusal = _over_limit(settings, ml_request)
-        else:
-            # Rules and classifier are CPU-bound and synchronous; keep them off the event loop.
-            decision, refusal = await run_in_threadpool(
-                _check, predictor or ml_predict.predict, settings, ml_request, rules.current
-            )
+        address, decision, refusal = await inspect(request, ml_request)
         recorder(decision)
         if refusal is not None:
             # A refused body is read to the end so the log has its hash.
@@ -302,7 +309,27 @@ def create_app(settings: Settings = None, transport: httpx.AsyncBaseTransport = 
             await _finish_hash(store, row, body)
         return response
 
+    async def proxy_websocket(websocket: WebSocket) -> None:
+        raw_path, query = _raw_path(websocket), websocket.scope.get("query_string", b"")
+        headers = websocket.headers.raw
+        ml_request = to_ml_request("GET", raw_path, query, headers, b"")
+        address, decision, refusal = await inspect(websocket, ml_request)
+        recorder(decision)
+        await _store(store, decision, address, body_hash(b""), refused=refusal is not None)
+        if refusal is not None:
+            return await refuse(websocket, refusal)
+        await relay(websocket, upstream_address(settings.upstream_url, raw_path, query),
+                    headers, _hop_by_hop(headers))
+
+    http_app = request_response(proxy)
+
+    async def gateway(scope, receive, send) -> None:
+        if scope["type"] == "websocket":
+            await proxy_websocket(WebSocket(scope, receive, send))
+        else:
+            await http_app(scope, receive, send)
+
     # Mounted as a plain ASGI app so it receives every path and every HTTP method
     # (a normal route would answer 405 to methods it does not list, e.g. PROPFIND).
-    app.mount("", request_response(proxy))
+    app.mount("", gateway)
     return app
