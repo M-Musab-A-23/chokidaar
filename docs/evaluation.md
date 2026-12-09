@@ -43,6 +43,10 @@ The first version blocked 9 of the 49 normal samples and 6 of the 40 held-out no
 
 A feature for number-equals-same-number tautologies (`1=1`, `7=7`) was added so `HAVING 7=7` style attacks stay caught.
 
+### Multipart uploads
+
+Live tests found that every `multipart/form-data` post was blocked, even one field such as `name=Jane` (score 0.98). The closing boundary line (`------WebKitFormBoundary...--`) matched the SQL comment pattern. Multipart bodies are now reduced to `name=value` pairs before classifying: boundaries and part headers are dropped, file names are kept, and file content is kept only for text types (binary content is not inspected). `tests/test_ml_multipart.py` checks that ordinary posts and uploads pass (scores below 0.05) and that attacks in a field, a file name or a text file are still blocked.
+
 ## CSIC 2010 HTTP dataset
 
 The public CSIC 2010 dataset holds requests sent to a web shop: 36,000 normal training requests, 36,000 normal test requests and 25,065 attack requests (SQL injection, XSS, command and path attacks, parameter tampering, information gathering, buffer overflow attempts and others).
