@@ -32,7 +32,7 @@ Anyone who can send HTTP requests to the proxy: an anonymous visitor, an automat
 | Risk | Likelihood | Impact | Mitigation | Residual risk |
 | --- | --- | --- | --- | --- |
 | Attack payload that no rule and not the classifier recognises (false negative) | Medium | High | Rules plus classifier, regular retraining, suggested rules from the block log | Some novel payloads will get through |
-| Legitimate request blocked (false positive) | Medium | Medium | Benign near-miss tests, `monitor` mode for a trial period, plain-language reason with contact advice | Unusual content such as code in a Markdown body can be blocked. The classifier also blocks ordinary `multipart/form-data` posts, including file uploads |
+| Legitimate request blocked (false positive) | Medium | Medium | Benign near-miss tests, `monitor` mode for a trial period, plain-language reason with contact advice | Unusual content such as code in a Markdown body can be blocked. Multipart bodies are reduced to field names, field values and text files before classifying, so ordinary uploads pass; binary file content is not inspected |
 | Attack hidden beyond the first 64 KiB of a body | Low | High | Limit is documented; size can be raised | Open |
 | Encoding tricks the decoder does not cover | Medium | High | Up to three rounds of URL decoding and HTML entity decoding | Other encodings, such as base64 inside a field, are not decoded |
 | Block reason used to attack the client (reflected content) | Low | Medium | Refusals are `text/plain` with `nosniff` | Low |
