@@ -77,3 +77,14 @@ def test_a_403_of_the_app_is_not_counted_as_a_block():
     assert is_block(403, ours)
     assert not is_block(403, {"content-type": "text/html", "x-content-type-options": "nosniff"})
     assert not is_block(200, ours)
+
+
+def test_multipart_body_keeps_its_line_endings():
+    boundary = "----WebKitFormBoundaryTest"
+    body = (f"--{boundary}\r\nContent-Disposition: form-data; name=\"name\"\r\n\r\nJane\r\n"
+            f"--{boundary}--\r\n")
+    payload = {"method": "POST", "path": "/upload", "body": body,
+               "headers": {"content-type": f"multipart/form-data; boundary={boundary}"}}
+    (head, received), _ = exchange(payload)
+    assert received == body.encode()
+    assert f"content-length: {len(body)}".encode() in head.lower()

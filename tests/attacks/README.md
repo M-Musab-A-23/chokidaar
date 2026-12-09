@@ -1,6 +1,6 @@
 # attack tests
 
-`payloads.json` lists malicious and benign payloads per attack type, each written as the request parts it is sent in. `test_rule_payloads.py` checks the signature rules against all of them: a malicious payload must hit a rule of its attack type, a benign one must hit none. Add a payload there whenever a rule misses an attack or blocks a normal request.
+`payloads.json` lists malicious and benign payloads per attack type, each written as the request parts it is sent in.  Some are `multipart/form-data` uploads (a normal form and file upload must pass; an attack in a field, a file name or a text file must be blocked). `test_rule_payloads.py` checks the signature rules against all of them: a malicious payload must hit a rule of its attack type, a benign one must hit none. Add a payload there whenever a rule misses an attack or blocks a normal request.
 
 ## Live tests
 
