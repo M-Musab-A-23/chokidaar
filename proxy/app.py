@@ -11,6 +11,7 @@ Run with: uvicorn proxy.app:create_app --factory --no-proxy-headers
 import asyncio
 import logging
 from contextlib import asynccontextmanager, suppress
+from http.cookiejar import CookieJar, DefaultCookiePolicy
 
 import httpx
 from fastapi import FastAPI, Request, Response
@@ -85,6 +86,16 @@ class _Relay(StreamingResponse):
             await super().__call__(scope, receive, send)
         finally:
             await self._upstream.aclose()
+
+
+def _upstream_client(transport: httpx.AsyncBaseTransport = None) -> httpx.AsyncClient:
+    """One client serves every visitor, so it must hold nothing of its own: no
+    cookies kept from the app's answers and no default headers."""
+    no_cookies = CookieJar(DefaultCookiePolicy(allowed_domains=[]))
+    client = httpx.AsyncClient(transport=transport, timeout=UPSTREAM_TIMEOUT,
+                               follow_redirects=False, cookies=no_cookies)
+    client.headers.clear()
+    return client
 
 
 async def _forward(client: httpx.AsyncClient, upstream: str, request: Request,
@@ -243,9 +254,7 @@ def create_app(settings: Settings = None, transport: httpx.AsyncBaseTransport = 
     if recorder is None:
         recorder = record
         ensure_visible()
-    client = httpx.AsyncClient(
-        transport=transport, timeout=UPSTREAM_TIMEOUT, follow_redirects=False
-    )
+    client = _upstream_client(transport)
     # Built-in rules first, then the approved proposals.
     rules = _CustomRules(store)
     limiter = RateLimiter(settings.rate_limit) if settings.rate_limit else None
